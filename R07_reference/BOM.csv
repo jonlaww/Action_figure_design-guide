@@ -1,0 +1,45 @@
+item,quantity,specification,solid_mass_g_if_printed
+pelvis,1,PETG,3.45
+chest,1,PETG,12.442
+L_thigh,1,PETG,2.453
+L_shin,1,PETG,2.256
+L_foot,1,PETG,2.04
+L_knee_link,1,PETG,0.498
+R_thigh,1,PETG,2.453
+R_shin,1,PETG,2.256
+R_foot,1,PETG,2.04
+R_knee_link,1,PETG,0.498
+L_upper_arm,1,PETG,1.4
+L_forearm,1,PETG,1.221
+L_elbow_link,1,PETG,0.498
+R_upper_arm,1,PETG,1.4
+R_forearm,1,PETG,1.221
+R_elbow_link,1,PETG,0.498
+pelvis_panel_rear,1,PETG,0.162
+tern_helmet,1,PETG,3.554
+tern_chest,1,PETG,2.28
+utility_back,1,PETG,2.035
+belt_front,1,PETG,0.194
+L_thigh_front_shell,1,PETG,0.576
+L_thigh_rear_shell,1,PETG,0.582
+R_thigh_front_shell,1,PETG,0.576
+R_thigh_rear_shell,1,PETG,0.582
+L_shin_front_shell,1,PETG,1.25
+L_shin_rear_shell,1,PETG,1.274
+R_shin_front_shell,1,PETG,1.25
+R_shin_rear_shell,1,PETG,1.274
+L_upper_arm_front_shell,1,PETG,0.283
+L_upper_arm_rear_shell,1,PETG,0.285
+R_upper_arm_front_shell,1,PETG,0.283
+R_upper_arm_rear_shell,1,PETG,0.285
+L_forearm_front_shell,1,PETG,0.316
+L_forearm_rear_shell,1,PETG,0.318
+R_forearm_front_shell,1,PETG,0.316
+R_forearm_rear_shell,1,PETG,0.318
+L_tool_hand,1,PETG,0.467
+R_tool_hand,1,PETG,0.467
+survey_sensor,1,PETG,0.323
+hinge axle sets,8,3 mm shaft with matching retention,
+panel bolt sets,6,"M2 through bolts and nuts, measure stack",
+shell bolt sets,10,M2 through bolts and nuts,
+pads,16,"compressible stock, size to measured gap",

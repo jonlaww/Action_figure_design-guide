@@ -1,0 +1,141 @@
+pair,feature,axis,A_mm,B_mm,pair_mm,status
+pair_0001,D3,X,3.1626,3.1634,3.163,USED
+pair_0001,D3,Y,3.2377,3.2257,3.2317,USED
+pair_0001,D4,X,4.1268,4.1306,4.1287,USED
+pair_0001,D4,Y,4.1656,4.1726,4.1691,USED
+pair_0001,D6,X,6.0844,6.0875,6.086,USED
+pair_0001,D6,Y,6.0523,6.0353,6.0438,USED
+pair_0001,D8,X,8.1028,8.1143,8.1086,USED
+pair_0001,D8,Y,8.1615,8.1671,8.1643,USED
+pair_0001,D10,X,10.189,10.1914,10.1902,USED
+pair_0001,D10,Y,10.078,10.0777,10.0778,USED
+pair_0001,D12,X,12.2596,12.2533,12.2565,USED
+pair_0001,D12,Y,12.1825,12.1618,12.1722,USED
+pair_0001,S5,X,5.1444,5.1472,5.1458,USED
+pair_0001,S5,Y,5.1058,5.1052,5.1055,USED
+pair_0001,S10,X,10.1113,10.1146,10.113,USED
+pair_0001,S10,Y,10.2461,10.2419,10.244,USED
+pair_0001,S15,X,15.1721,15.1594,15.1658,USED
+pair_0001,S15,Y,15.3108,15.305,15.3079,USED
+pair_0001,S20,X,20.1445,20.1425,20.1435,USED
+pair_0001,S20,Y,20.2614,20.2647,20.263,USED
+pair_0002,D3,X,3.1657,3.1915,3.1786,USED
+pair_0002,D3,Y,3.2216,3.2362,3.2289,USED
+pair_0002,D4,X,4.1391,4.1323,4.1357,USED
+pair_0002,D4,Y,4.1691,4.178,4.1735,USED
+pair_0002,D6,X,6.0937,6.0992,6.0965,USED
+pair_0002,D6,Y,6.0363,6.0615,6.0489,USED
+pair_0002,D8,X,8.1115,8.1132,8.1124,USED
+pair_0002,D8,Y,8.1781,8.1777,8.1779,USED
+pair_0002,D10,X,10.1903,10.1957,10.193,USED
+pair_0002,D10,Y,10.0803,10.1074,10.0939,USED
+pair_0002,D12,X,12.2473,12.2668,12.2571,USED
+pair_0002,D12,Y,12.1637,12.1616,12.1627,USED
+pair_0002,S5,X,5.1391,5.1421,5.1406,USED
+pair_0002,S5,Y,5.1107,5.0964,5.1035,USED
+pair_0002,S10,X,10.1236,10.1217,10.1227,USED
+pair_0002,S10,Y,10.2587,10.2516,10.2552,USED
+pair_0002,S15,X,15.1558,15.1668,15.1613,USED
+pair_0002,S15,Y,15.3084,15.3071,15.3077,USED
+pair_0002,S20,X,20.1617,20.1489,20.1553,USED
+pair_0002,S20,Y,20.2617,20.26,20.2609,USED
+pair_0003,D3,X,3.1709,3.1724,3.1717,USED
+pair_0003,D3,Y,3.2369,3.2398,3.2384,USED
+pair_0003,D4,X,4.1364,4.1211,4.1287,USED
+pair_0003,D4,Y,4.1615,4.1733,4.1674,USED
+pair_0003,D6,X,6.0977,6.09,6.0939,USED
+pair_0003,D6,Y,6.0527,6.0458,6.0492,USED
+pair_0003,D8,X,8.1087,8.1256,8.1172,USED
+pair_0003,D8,Y,8.1617,8.1795,8.1706,USED
+pair_0003,D10,X,10.176,10.1895,10.1828,USED
+pair_0003,D10,Y,10.0729,10.0981,10.0855,USED
+pair_0003,D12,X,12.2468,12.2594,12.2531,USED
+pair_0003,D12,Y,12.1943,12.1859,12.1901,USED
+pair_0003,S5,X,5.1524,5.1419,5.1471,USED
+pair_0003,S5,Y,5.0979,5.1067,5.1023,USED
+pair_0003,S10,X,10.1102,10.1188,10.1145,USED
+pair_0003,S10,Y,10.2436,10.2551,10.2494,USED
+pair_0003,S15,X,15.1577,15.1554,15.1566,USED
+pair_0003,S15,Y,15.2979,15.3101,15.304,USED
+pair_0003,S20,X,20.1477,20.1505,20.1491,USED
+pair_0003,S20,Y,20.2611,20.2723,20.2667,USED
+pair_0004,D3,X,3.1561,3.1667,3.1614,USED
+pair_0004,D3,Y,3.2393,3.2205,3.2299,USED
+pair_0004,D4,X,4.1317,4.1276,4.1296,USED
+pair_0004,D4,Y,4.165,4.1768,4.1709,USED
+pair_0004,D6,X,6.0917,6.0933,6.0925,USED
+pair_0004,D6,Y,6.0439,6.052,6.0479,USED
+pair_0004,D8,X,8.1145,8.1172,8.1158,USED
+pair_0004,D8,Y,8.1768,8.166,8.1714,USED
+pair_0004,D10,X,10.1909,10.1965,10.1937,USED
+pair_0004,D10,Y,10.0979,10.0925,10.0952,USED
+pair_0004,D12,X,12.2455,12.272,12.2587,USED
+pair_0004,D12,Y,12.1832,12.1688,12.176,USED
+pair_0004,S5,X,5.1465,5.1484,5.1475,USED
+pair_0004,S5,Y,5.1106,5.0942,5.1024,USED
+pair_0004,S10,X,10.1312,10.1238,10.1275,USED
+pair_0004,S10,Y,10.2509,10.2535,10.2522,USED
+pair_0004,S15,X,15.1688,15.1672,15.168,USED
+pair_0004,S15,Y,15.3059,15.3115,15.3087,USED
+pair_0004,S20,X,20.1439,20.15,20.1469,USED
+pair_0004,S20,Y,20.2605,20.2673,20.2639,USED
+pair_0005,D3,X,3.1729,3.1726,3.1727,USED
+pair_0005,D3,Y,3.2167,3.2409,3.2288,USED
+pair_0005,D4,X,4.1328,4.1289,4.1308,USED
+pair_0005,D4,Y,4.168,4.1742,4.1711,USED
+pair_0005,D6,X,6.0953,6.0932,6.0942,USED
+pair_0005,D6,Y,6.0498,6.0287,6.0392,USED
+pair_0005,D8,X,8.1167,8.1201,8.1184,USED
+pair_0005,D8,Y,8.171,8.1721,8.1716,USED
+pair_0005,D10,X,10.2032,10.1898,10.1965,USED
+pair_0005,D10,Y,10.0911,10.079,10.0851,USED
+pair_0005,D12,X,12.2581,12.2595,12.2588,USED
+pair_0005,D12,Y,12.1455,12.2003,12.1729,USED
+pair_0005,S5,X,5.1471,5.1454,5.1463,USED
+pair_0005,S5,Y,5.1044,5.1097,5.107,USED
+pair_0005,S10,X,10.1265,10.12,10.1232,USED
+pair_0005,S10,Y,10.258,10.2547,10.2563,USED
+pair_0005,S15,X,15.161,15.1584,15.1597,USED
+pair_0005,S15,Y,15.3031,15.3102,15.3066,USED
+pair_0005,S20,X,20.1494,20.1375,20.1435,USED
+pair_0005,S20,Y,20.2652,20.2713,20.2682,USED
+pair_0006,D3,X,,,,duplicate frame
+pair_0006,D3,Y,,,,duplicate frame
+pair_0006,D4,X,,,,duplicate frame
+pair_0006,D4,Y,,,,duplicate frame
+pair_0006,D6,X,,,,duplicate frame
+pair_0006,D6,Y,,,,duplicate frame
+pair_0006,D8,X,,,,duplicate frame
+pair_0006,D8,Y,,,,duplicate frame
+pair_0006,D10,X,,,,duplicate frame
+pair_0006,D10,Y,,,,duplicate frame
+pair_0006,D12,X,,,,duplicate frame
+pair_0006,D12,Y,,,,duplicate frame
+pair_0006,S5,X,,,,duplicate frame
+pair_0006,S5,Y,,,,duplicate frame
+pair_0006,S10,X,,,,duplicate frame
+pair_0006,S10,Y,,,,duplicate frame
+pair_0006,S15,X,,,,duplicate frame
+pair_0006,S15,Y,,,,duplicate frame
+pair_0006,S20,X,,,,duplicate frame
+pair_0006,S20,Y,,,,duplicate frame
+pair_0007,D3,X,,,,[Errno 2] No such file or directory: 'examples/calibration/capture/pair_0007/B.png'
+pair_0007,D3,Y,,,,[Errno 2] No such file or directory: 'examples/calibration/capture/pair_0007/B.png'
+pair_0007,D4,X,,,,[Errno 2] No such file or directory: 'examples/calibration/capture/pair_0007/B.png'
+pair_0007,D4,Y,,,,[Errno 2] No such file or directory: 'examples/calibration/capture/pair_0007/B.png'
+pair_0007,D6,X,,,,[Errno 2] No such file or directory: 'examples/calibration/capture/pair_0007/B.png'
+pair_0007,D6,Y,,,,[Errno 2] No such file or directory: 'examples/calibration/capture/pair_0007/B.png'
+pair_0007,D8,X,,,,[Errno 2] No such file or directory: 'examples/calibration/capture/pair_0007/B.png'
+pair_0007,D8,Y,,,,[Errno 2] No such file or directory: 'examples/calibration/capture/pair_0007/B.png'
+pair_0007,D10,X,,,,[Errno 2] No such file or directory: 'examples/calibration/capture/pair_0007/B.png'
+pair_0007,D10,Y,,,,[Errno 2] No such file or directory: 'examples/calibration/capture/pair_0007/B.png'
+pair_0007,D12,X,,,,[Errno 2] No such file or directory: 'examples/calibration/capture/pair_0007/B.png'
+pair_0007,D12,Y,,,,[Errno 2] No such file or directory: 'examples/calibration/capture/pair_0007/B.png'
+pair_0007,S5,X,,,,[Errno 2] No such file or directory: 'examples/calibration/capture/pair_0007/B.png'
+pair_0007,S5,Y,,,,[Errno 2] No such file or directory: 'examples/calibration/capture/pair_0007/B.png'
+pair_0007,S10,X,,,,[Errno 2] No such file or directory: 'examples/calibration/capture/pair_0007/B.png'
+pair_0007,S10,Y,,,,[Errno 2] No such file or directory: 'examples/calibration/capture/pair_0007/B.png'
+pair_0007,S15,X,,,,[Errno 2] No such file or directory: 'examples/calibration/capture/pair_0007/B.png'
+pair_0007,S15,Y,,,,[Errno 2] No such file or directory: 'examples/calibration/capture/pair_0007/B.png'
+pair_0007,S20,X,,,,[Errno 2] No such file or directory: 'examples/calibration/capture/pair_0007/B.png'
+pair_0007,S20,Y,,,,[Errno 2] No such file or directory: 'examples/calibration/capture/pair_0007/B.png'

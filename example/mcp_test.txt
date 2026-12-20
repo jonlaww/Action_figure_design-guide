@@ -1,0 +1,13 @@
+inspect_tern OK
+pose_tern OK
+export_shell OK
+import_character_reference OK
+generate_anatomical_mesh OK
+fit_mechanical_skeleton OK
+segment_body_components OK
+generate_joint_cavities OK
+create_interchangeable_armor OK
+check_wall_thickness OK
+simulate_articulation OK
+export_manufacturing_package OK
+build_aurora OK

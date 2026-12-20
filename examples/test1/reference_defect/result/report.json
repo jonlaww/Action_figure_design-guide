@@ -1,0 +1,59 @@
+{
+  "observation_only": true,
+  "utc": "2026-12-20T22:23:50.011471+00:00",
+  "state": "REVIEW",
+  "source": "reference_defect",
+  "measurements": [
+    [
+      "ROI",
+      0.2733,
+      0.2729,
+      0.0019,
+      "REVIEW"
+    ]
+  ],
+  "config": {
+    "mode": "reference",
+    "size": [
+      800,
+      540
+    ],
+    "checkpoint": "synthetic test",
+    "anchors_px": [
+      [
+        150,
+        100
+      ],
+      [
+        630,
+        125
+      ],
+      [
+        705,
+        450
+      ],
+      [
+        85,
+        435
+      ]
+    ],
+    "roi_px": [
+      470,
+      160,
+      75,
+      85
+    ]
+  },
+  "frame_hashes": [
+    "6d68d437c3cfe224a9c84c9653aa6c077ae3c30cec65c34cc2c1480e43d67341",
+    "27018f21f1c4170fb26de2b2d637f6bbf66ee2293f79cc31d3007439ba1fb9cf"
+  ],
+  "persistent_fraction": 0.27215686274509804,
+  "columns": [
+    "feature",
+    "change_A",
+    "change_B",
+    "transient_fraction",
+    "state"
+  ]
+}

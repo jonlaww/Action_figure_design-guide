@@ -1,0 +1,121 @@
+{
+  "observation_only": true,
+  "utc": "2026-12-20T22:23:48.524369+00:00",
+  "state": "REVIEW",
+  "source": "missing_feature",
+  "measurements": [
+    [
+      "D3",
+      0.861,
+      0.861,
+      0.0,
+      "NO_FLAG"
+    ],
+    [
+      "D4",
+      0.899,
+      0.899,
+      0.0,
+      "NO_FLAG"
+    ],
+    [
+      "D6",
+      0.939,
+      0.939,
+      0.0,
+      "NO_FLAG"
+    ],
+    [
+      "D8",
+      0.946,
+      0.946,
+      0.0,
+      "NO_FLAG"
+    ],
+    [
+      "D10",
+      0.0,
+      0.0,
+      0.0,
+      "REVIEW"
+    ],
+    [
+      "D12",
+      0.966,
+      0.966,
+      0.0,
+      "NO_FLAG"
+    ],
+    [
+      "S5",
+      0.909,
+      0.909,
+      0.0,
+      "NO_FLAG"
+    ],
+    [
+      "S10",
+      0.953,
+      0.953,
+      0.0,
+      "NO_FLAG"
+    ],
+    [
+      "S15",
+      0.967,
+      0.967,
+      0.0,
+      "NO_FLAG"
+    ],
+    [
+      "S20",
+      0.975,
+      0.975,
+      0.0,
+      "NO_FLAG"
+    ]
+  ],
+  "config": {
+    "mode": "pilot",
+    "size": [
+      800,
+      540
+    ],
+    "checkpoint": "synthetic test",
+    "anchors_px": [
+      [
+        150,
+        100
+      ],
+      [
+        630,
+        125
+      ],
+      [
+        705,
+        450
+      ],
+      [
+        85,
+        435
+      ]
+    ],
+    "roi_px": [
+      470,
+      160,
+      75,
+      85
+    ]
+  },
+  "frame_hashes": [
+    "7ccb6566ac83e4455cfdd656fce63a82cd0c15377d8e9ceef0b5684dd716ac2d",
+    "c6c31965a3bf4ab3eadbfaf04ae86f03ee5e82079e192624cffb244451cde3f2"
+  ],
+  "columns": [
+    "feature",
+    "IoU_A",
+    "IoU_B",
+    "disagreement_over_expected_area",
+    "state"
+  ]
+}

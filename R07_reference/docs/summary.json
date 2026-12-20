@@ -1,0 +1,9 @@
+{
+  "height_mm": 152,
+  "printed_parts": 40,
+  "planes": "Z up, Y front",
+  "shoulder_centers_distance_mm": 42,
+  "solid_mass_g_excluding_hardware": 55.87,
+  "neutral_hits": [],
+  "motion_hits": []
+}

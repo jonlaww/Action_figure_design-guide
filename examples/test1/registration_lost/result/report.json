@@ -1,0 +1,44 @@
+{
+  "observation_only": true,
+  "utc": "2026-12-20T22:23:49.323686+00:00",
+  "state": "INCONCLUSIVE",
+  "source": "registration_lost",
+  "measurements": [],
+  "config": {
+    "mode": "pilot",
+    "size": [
+      800,
+      540
+    ],
+    "checkpoint": "synthetic test",
+    "anchors_px": [
+      [
+        196,
+        100
+      ],
+      [
+        676,
+        125
+      ],
+      [
+        751,
+        450
+      ],
+      [
+        131,
+        435
+      ]
+    ],
+    "roi_px": [
+      470,
+      160,
+      75,
+      85
+    ]
+  },
+  "frame_hashes": [
+    "f4fa6464d7ce4b0c7e82e5d41f36945cf8ee38950253bb607eb4e2d34704c495",
+    "0978ac71ff938b4196542ded12f97e690320abadc40365ca094603d5549ab6bc"
+  ],
+  "reason": "Target outside image"
+}

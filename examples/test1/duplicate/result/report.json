@@ -1,0 +1,44 @@
+{
+  "observation_only": true,
+  "utc": "2026-12-20T22:23:48.995069+00:00",
+  "state": "INCONCLUSIVE",
+  "source": "duplicate",
+  "measurements": [],
+  "config": {
+    "mode": "pilot",
+    "size": [
+      800,
+      540
+    ],
+    "checkpoint": "synthetic test",
+    "anchors_px": [
+      [
+        150,
+        100
+      ],
+      [
+        630,
+        125
+      ],
+      [
+        705,
+        450
+      ],
+      [
+        85,
+        435
+      ]
+    ],
+    "roi_px": [
+      470,
+      160,
+      75,
+      85
+    ]
+  },
+  "frame_hashes": [
+    "bcda0f84ea25cc8ad031d16f6ffed0e0217ec8e78140a088dc9c2521cbb02edf",
+    "bcda0f84ea25cc8ad031d16f6ffed0e0217ec8e78140a088dc9c2521cbb02edf"
+  ],
+  "reason": "Duplicate images, freshness unknown"
+}

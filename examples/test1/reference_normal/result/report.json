@@ -1,0 +1,59 @@
+{
+  "observation_only": true,
+  "utc": "2026-12-20T22:23:49.667793+00:00",
+  "state": "NO_FLAG",
+  "source": "reference_normal",
+  "measurements": [
+    [
+      "ROI",
+      0.0,
+      0.0,
+      0.0,
+      "NO_FLAG"
+    ]
+  ],
+  "config": {
+    "mode": "reference",
+    "size": [
+      800,
+      540
+    ],
+    "checkpoint": "synthetic test",
+    "anchors_px": [
+      [
+        150,
+        100
+      ],
+      [
+        630,
+        125
+      ],
+      [
+        705,
+        450
+      ],
+      [
+        85,
+        435
+      ]
+    ],
+    "roi_px": [
+      470,
+      160,
+      75,
+      85
+    ]
+  },
+  "frame_hashes": [
+    "58725f91a1f5e44dfe76e43fc9ae3496656943bdc164ca4810e7e8208f268531",
+    "662e253089fb5751acfa25b6da50d5b852d3a448952f95ee06322a0c2956b1cf"
+  ],
+  "persistent_fraction": 0.0,
+  "columns": [
+    "feature",
+    "change_A",
+    "change_B",
+    "transient_fraction",
+    "state"
+  ]
+}

@@ -1,0 +1,257 @@
+{
+  "stl": {
+    "STL/L_elbow_link.stl": {
+      "triangles": 1276,
+      "signed_volume_mm3": 391.933,
+      "nonmanifold_edges": 0
+    },
+    "STL/L_foot.stl": {
+      "triangles": 4136,
+      "signed_volume_mm3": 1606.252,
+      "nonmanifold_edges": 0
+    },
+    "STL/L_forearm.stl": {
+      "triangles": 5416,
+      "signed_volume_mm3": 961.112,
+      "nonmanifold_edges": 0
+    },
+    "STL/L_forearm_front_shell.stl": {
+      "triangles": 484,
+      "signed_volume_mm3": 248.586,
+      "nonmanifold_edges": 0
+    },
+    "STL/L_forearm_rear_shell.stl": {
+      "triangles": 468,
+      "signed_volume_mm3": 250.336,
+      "nonmanifold_edges": 0
+    },
+    "STL/L_knee_link.stl": {
+      "triangles": 1276,
+      "signed_volume_mm3": 391.933,
+      "nonmanifold_edges": 0
+    },
+    "STL/L_shin.stl": {
+      "triangles": 6444,
+      "signed_volume_mm3": 1776.398,
+      "nonmanifold_edges": 0
+    },
+    "STL/L_shin_front_shell.stl": {
+      "triangles": 932,
+      "signed_volume_mm3": 984.141,
+      "nonmanifold_edges": 0
+    },
+    "STL/L_shin_rear_shell.stl": {
+      "triangles": 892,
+      "signed_volume_mm3": 1003.341,
+      "nonmanifold_edges": 0
+    },
+    "STL/L_thigh.stl": {
+      "triangles": 6444,
+      "signed_volume_mm3": 1930.551,
+      "nonmanifold_edges": 0
+    },
+    "STL/L_thigh_front_shell.stl": {
+      "triangles": 484,
+      "signed_volume_mm3": 453.836,
+      "nonmanifold_edges": 0
+    },
+    "STL/L_thigh_rear_shell.stl": {
+      "triangles": 468,
+      "signed_volume_mm3": 457.936,
+      "nonmanifold_edges": 0
+    },
+    "STL/L_tool_hand.stl": {
+      "triangles": 5564,
+      "signed_volume_mm3": 367.886,
+      "nonmanifold_edges": 0
+    },
+    "STL/L_upper_arm.stl": {
+      "triangles": 6444,
+      "signed_volume_mm3": 1101.549,
+      "nonmanifold_edges": 0
+    },
+    "STL/L_upper_arm_front_shell.stl": {
+      "triangles": 484,
+      "signed_volume_mm3": 223.206,
+      "nonmanifold_edges": 0
+    },
+    "STL/L_upper_arm_rear_shell.stl": {
+      "triangles": 468,
+      "signed_volume_mm3": 224.656,
+      "nonmanifold_edges": 0
+    },
+    "STL/R_elbow_link.stl": {
+      "triangles": 1276,
+      "signed_volume_mm3": 391.933,
+      "nonmanifold_edges": 0
+    },
+    "STL/R_foot.stl": {
+      "triangles": 4136,
+      "signed_volume_mm3": 1606.252,
+      "nonmanifold_edges": 0
+    },
+    "STL/R_forearm.stl": {
+      "triangles": 5416,
+      "signed_volume_mm3": 961.112,
+      "nonmanifold_edges": 0
+    },
+    "STL/R_forearm_front_shell.stl": {
+      "triangles": 484,
+      "signed_volume_mm3": 248.586,
+      "nonmanifold_edges": 0
+    },
+    "STL/R_forearm_rear_shell.stl": {
+      "triangles": 468,
+      "signed_volume_mm3": 250.336,
+      "nonmanifold_edges": 0
+    },
+    "STL/R_knee_link.stl": {
+      "triangles": 1276,
+      "signed_volume_mm3": 391.933,
+      "nonmanifold_edges": 0
+    },
+    "STL/R_shin.stl": {
+      "triangles": 6444,
+      "signed_volume_mm3": 1776.398,
+      "nonmanifold_edges": 0
+    },
+    "STL/R_shin_front_shell.stl": {
+      "triangles": 932,
+      "signed_volume_mm3": 984.141,
+      "nonmanifold_edges": 0
+    },
+    "STL/R_shin_rear_shell.stl": {
+      "triangles": 892,
+      "signed_volume_mm3": 1003.341,
+      "nonmanifold_edges": 0
+    },
+    "STL/R_thigh.stl": {
+      "triangles": 6444,
+      "signed_volume_mm3": 1930.551,
+      "nonmanifold_edges": 0
+    },
+    "STL/R_thigh_front_shell.stl": {
+      "triangles": 484,
+      "signed_volume_mm3": 453.836,
+      "nonmanifold_edges": 0
+    },
+    "STL/R_thigh_rear_shell.stl": {
+      "triangles": 468,
+      "signed_volume_mm3": 457.936,
+      "nonmanifold_edges": 0
+    },
+    "STL/R_tool_hand.stl": {
+      "triangles": 5564,
+      "signed_volume_mm3": 367.886,
+      "nonmanifold_edges": 0
+    },
+    "STL/R_upper_arm.stl": {
+      "triangles": 6444,
+      "signed_volume_mm3": 1101.549,
+      "nonmanifold_edges": 0
+    },
+    "STL/R_upper_arm_front_shell.stl": {
+      "triangles": 484,
+      "signed_volume_mm3": 223.206,
+      "nonmanifold_edges": 0
+    },
+    "STL/R_upper_arm_rear_shell.stl": {
+      "triangles": 468,
+      "signed_volume_mm3": 224.656,
+      "nonmanifold_edges": 0
+    },
+    "STL/belt_front.stl": {
+      "triangles": 908,
+      "signed_volume_mm3": 152.706,
+      "nonmanifold_edges": 0
+    },
+    "STL/chest.stl": {
+      "triangles": 18118,
+      "signed_volume_mm3": 9797.411,
+      "nonmanifold_edges": 0
+    },
+    "STL/pelvis.stl": {
+      "triangles": 14390,
+      "signed_volume_mm3": 2716.086,
+      "nonmanifold_edges": 0
+    },
+    "STL/pelvis_panel_rear.stl": {
+      "triangles": 876,
+      "signed_volume_mm3": 127.204,
+      "nonmanifold_edges": 0
+    },
+    "STL/survey_sensor.stl": {
+      "triangles": 448,
+      "signed_volume_mm3": 254.032,
+      "nonmanifold_edges": 0
+    },
+    "STL/tern_chest.stl": {
+      "triangles": 3778,
+      "signed_volume_mm3": 1795.383,
+      "nonmanifold_edges": 0
+    },
+    "STL/tern_helmet.stl": {
+      "triangles": 5268,
+      "signed_volume_mm3": 2798.18,
+      "nonmanifold_edges": 0
+    },
+    "STL/utility_back.stl": {
+      "triangles": 3434,
+      "signed_volume_mm3": 1602.476,
+      "nonmanifold_edges": 0
+    }
+  },
+  "3mf_object_counts": {
+    "limb_shells.3mf": 16,
+    "core.3mf": 2,
+    "accessory.3mf": 1,
+    "character.3mf": 6,
+    "arms.3mf": 4,
+    "legs.3mf": 6,
+    "panels.3mf": 1,
+    "links.3mf": 4
+  },
+  "step_solid_counts": {
+    "R_shin.step": 1,
+    "tern_helmet.step": 1,
+    "pelvis.step": 1,
+    "R_thigh.step": 1,
+    "utility_back.step": 1,
+    "L_elbow_link.step": 1,
+    "L_shin_front_shell.step": 1,
+    "R_upper_arm_front_shell.step": 1,
+    "L_shin_rear_shell.step": 1,
+    "L_upper_arm.step": 1,
+    "R_tool_hand.step": 1,
+    "R_upper_arm.step": 1,
+    "belt_front.step": 1,
+    "survey_sensor.step": 1,
+    "R_shin_front_shell.step": 1,
+    "L_upper_arm_rear_shell.step": 1,
+    "L_forearm_front_shell.step": 1,
+    "R_forearm.step": 1,
+    "R_forearm_front_shell.step": 1,
+    "L_upper_arm_front_shell.step": 1,
+    "R_shin_rear_shell.step": 1,
+    "R07_tern_assembly_reference.step": 48,
+    "tern_chest.step": 1,
+    "pelvis_panel_rear.step": 1,
+    "L_tool_hand.step": 1,
+    "L_knee_link.step": 1,
+    "R_knee_link.step": 1,
+    "L_shin.step": 1,
+    "L_foot.step": 1,
+    "chest.step": 1,
+    "L_forearm_rear_shell.step": 1,
+    "R_elbow_link.step": 1,
+    "R_thigh_front_shell.step": 1,
+    "L_thigh_rear_shell.step": 1,
+    "R_foot.step": 1,
+    "R_upper_arm_rear_shell.step": 1,
+    "R_forearm_rear_shell.step": 1,
+    "L_forearm.step": 1,
+    "L_thigh.step": 1,
+    "L_thigh_front_shell.step": 1,
+    "R_thigh_rear_shell.step": 1
+  }
+}

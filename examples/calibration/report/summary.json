@@ -1,0 +1,11 @@
+{
+  "pairs": 7,
+  "feature_axes": 20,
+  "eligible_axes": 20,
+  "excluded_axis_observations": 40,
+  "bias_mm": 0.007,
+  "MAE_mm": 0.0521,
+  "RMSE_mm": 0.0662,
+  "source": "SYNTHETIC",
+  "printer_commands": 0
+}

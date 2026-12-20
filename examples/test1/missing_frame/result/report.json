@@ -1,0 +1,40 @@
+{
+  "observation_only": true,
+  "utc": "2026-12-20T22:23:49.124201+00:00",
+  "state": "INCONCLUSIVE",
+  "source": "missing_frame",
+  "measurements": [],
+  "config": {
+    "mode": "pilot",
+    "size": [
+      800,
+      540
+    ],
+    "checkpoint": "synthetic test",
+    "anchors_px": [
+      [
+        150,
+        100
+      ],
+      [
+        630,
+        125
+      ],
+      [
+        705,
+        450
+      ],
+      [
+        85,
+        435
+      ]
+    ],
+    "roi_px": [
+      470,
+      160,
+      75,
+      85
+    ]
+  },
+  "reason": "[Errno 2] No such file or directory: 'examples/test1/missing_frame/B.png'"
+}

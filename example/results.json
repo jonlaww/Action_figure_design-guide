@@ -1,0 +1,103 @@
+{
+  "armor_volume_mm3": 1167.0208,
+  "wall": {
+    "part": "Aurora_plate",
+    "samples": 1304,
+    "misses": 0,
+    "min_sample_mm": 1.45921,
+    "under_threshold": 0
+  },
+  "sweep": {
+    "poses": 28,
+    "flagged": 0
+  },
+  "stls": 40,
+  "segments": {
+    "pelvis_base": [
+      "pelvis",
+      "pelvis_panel_rear",
+      "belt_front"
+    ],
+    "waist": [
+      "chest",
+      "utility_back",
+      "Aurora_plate"
+    ],
+    "L_hip": [
+      "L_thigh",
+      "L_thigh_front_shell",
+      "L_thigh_rear_shell"
+    ],
+    "L_knee_B": [
+      "L_shin",
+      "L_shin_front_shell",
+      "L_shin_rear_shell"
+    ],
+    "L_ankle": [
+      "L_foot"
+    ],
+    "L_knee_A": [
+      "L_knee_link"
+    ],
+    "R_hip": [
+      "R_thigh",
+      "R_thigh_front_shell",
+      "R_thigh_rear_shell"
+    ],
+    "R_knee_B": [
+      "R_shin",
+      "R_shin_front_shell",
+      "R_shin_rear_shell"
+    ],
+    "R_ankle": [
+      "R_foot"
+    ],
+    "R_knee_A": [
+      "R_knee_link"
+    ],
+    "L_shoulder": [
+      "L_upper_arm",
+      "L_upper_arm_front_shell",
+      "L_upper_arm_rear_shell"
+    ],
+    "L_elbow_B": [
+      "L_forearm",
+      "L_forearm_front_shell",
+      "L_forearm_rear_shell"
+    ],
+    "L_elbow_A": [
+      "L_elbow_link"
+    ],
+    "R_shoulder": [
+      "R_upper_arm",
+      "R_upper_arm_front_shell",
+      "R_upper_arm_rear_shell"
+    ],
+    "R_elbow_B": [
+      "R_forearm",
+      "R_forearm_front_shell",
+      "R_forearm_rear_shell"
+    ],
+    "R_elbow_A": [
+      "R_elbow_link"
+    ],
+    "neck": [
+      "tern_helmet"
+    ],
+    "L_wrist": [
+      "L_tool_hand",
+      "survey_sensor"
+    ],
+    "R_wrist": [
+      "R_tool_hand"
+    ]
+  },
+  "sculpt_guides": 11,
+  "references": 4,
+  "coupon": {
+    "ball_mm": 6,
+    "nominal_cavity_mm": 6.1,
+    "throat_mm": 5.5,
+    "volume_mm3": 285.6494
+  }
+}

@@ -1,0 +1,9 @@
+R03_segment,core_width_mm,core_depth_mm,z_low_mm,z_high_mm,outer_width_mm,screw_x_offset_mm,screw_z_mm,fastener_pattern
+L_thigh,8,8,60.4,71.6,13.25,6.3,66.0,1 inboard
+R_thigh,8,8,60.4,71.6,13.25,6.3,66.0,1 inboard
+L_shin,7.5,8,19,36.0,16.0,6.05,27.5,2 symmetric
+R_shin,7.5,8,19,36.0,16.0,6.05,27.5,2 symmetric
+L_upper_arm,7.5,8,109.1,115,12.8,6.05,112.05,1 outboard
+R_upper_arm,7.5,8,109.1,115,12.8,6.05,112.05,1 outboard
+L_forearm,7.5,8,80.1,86.6,12.8,6.05,83.35,1 outboard
+R_forearm,7.5,8,80.1,86.6,12.8,6.05,83.35,1 outboard
