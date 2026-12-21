@@ -34,6 +34,8 @@ p.add_argument("folder", type=Path, help="Folder holding rig.json and plan.json"
 p.add_argument("--voxel", type=float, default=0.4, help="Remesh size in mm")
 p.add_argument("--step", type=float, default=5.0, help="Sweep step in degrees")
 p.add_argument("--armature")
+p.add_argument("--skip", action="append", default=[], metavar="BONE",
+               help="Leave this joint uncut, for example --skip head before head.py")
 args = p.parse_args(sys.argv[sys.argv.index("--") + 1 :])
 if not 0.1 <= args.voxel <= 2 or not 1 <= args.step <= 30:
     p.error("Use a voxel of 0.1 to 2 mm and a step of 1 to 30 degrees")
@@ -249,7 +251,9 @@ def depth(joint):
 
 order = sorted(ch.roles, key=lambda j: (depth(j), j))
 kind_of = {
-    j: FAMILY.get(plan[j]["joint"]) if j in plan and rig_joints[j]["cut"] else None
+    j: FAMILY.get(plan[j]["joint"])
+    if j in plan and rig_joints[j]["cut"] and j not in args.skip
+    else None
     for j in order
 }
 holder = {name: body for name in ch.names}  # segment -> object that contains it
@@ -321,7 +325,10 @@ for joint in order:
     entry = dict(bone=joint, role=ch.roles[joint], planned=row.get("joint", "none"))
     report.append(entry)
     if kind is None:
-        entry.update(built="none", note="No joint planned or no outline")
+        entry.update(
+            built="none",
+            note="Skipped on request" if joint in args.skip else "No joint planned or no outline",
+        )
         continue
     cut = rig_joints[joint]["cut"]
     c, n = Vector(cut["centre_mm"]), Vector(cut["normal"]).normalized()

@@ -3,7 +3,8 @@
   blender -b --factory-startup --python-exit-code 1 -P figure/make_test_rig.py -- out.blend
 
 Unreal-style bone names, metres, T-pose, 1.8 m tall. Each cylinder is weighted
-fully to one bone, so every section diameter is known in advance.
+fully to one bone, so every section diameter is known in advance. Add --hair
+for a separate, lopsided hair mesh on the head: a cap, a fringe and a ponytail.
 """
 
 from pathlib import Path
@@ -12,7 +13,8 @@ import sys
 import bpy
 from mathutils import Vector
 
-out = Path(sys.argv[sys.argv.index("--") + 1]).resolve()
+argv = sys.argv[sys.argv.index("--") + 1 :]
+out = Path(argv[0]).resolve()
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
 # name, parent, head, tail, cylinder radius (None for no geometry)
@@ -75,4 +77,28 @@ body.name = "Body"
 bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 body.parent = rig
 body.modifiers.new("Armature", "ARMATURE").object = rig
+if "--hair" in argv:
+    bits = []
+    for kind, loc, scale in (
+        ("sphere", (0, 0.02, 1.74), (0.125, 0.14, 0.10)),  # cap
+        ("cube", (0.03, -0.10, 1.76), (0.07, 0.03, 0.035)),  # fringe, off centre
+        ("sphere", (-0.02, 0.20, 1.66), (0.05, 0.06, 0.12)),  # ponytail, hangs below the chin
+    ):
+        if kind == "sphere":
+            bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, radius=1, location=loc)
+        else:
+            bpy.ops.mesh.primitive_cube_add(size=2, location=loc)
+        bpy.context.object.scale = scale
+        bits.append(bpy.context.object)
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in bits:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = bits[0]
+    bpy.ops.object.join()
+    hair = bpy.context.object
+    hair.name = "Hair"
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    hair.vertex_groups.new(name="head").add(range(len(hair.data.vertices)), 1.0, "REPLACE")
+    hair.parent = rig
+    hair.modifiers.new("Armature", "ARMATURE").object = rig
 bpy.ops.wm.save_as_mainfile(filepath=str(out))

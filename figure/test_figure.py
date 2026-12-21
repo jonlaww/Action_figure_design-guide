@@ -337,5 +337,49 @@ class TestGeneratedBody(unittest.TestCase):
         self.assertEqual(s["neutral_collisions"], 0)
 
 
+@unittest.skipUnless(Path(BLENDER).exists(), "Blender not found")
+class TestHead(unittest.TestCase):
+    """The head step works from the shape it is given, with or without hair."""
+
+    def build(self, *rig_options):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        blender("make_test_rig.py", root / "rig.blend", *rig_options)
+        blender("ingest.py", root / "rig.blend", root / "run", "--height", "152")
+        (root / "run/plan.json").write_text(json.dumps(plan(json.loads((root / "run/rig.json").read_text()))))
+        blender("cut.py", root / "rig.blend", root / "run", "--skip", "head")
+        cut = json.loads((root / "run/cut/cut.json").read_text())
+        self.assertNotIn("head", cut["parts"])
+        blender("head.py", root / "run")
+        return json.loads((root / "run/head/head.json").read_text())
+
+    def check(self, h):
+        self.assertTrue(h["closed"] and h["single_piece"] and h["neutral_clear"])
+        self.assertEqual(set(h["parts"]), {"neck_post", "head_back", "face"})
+        self.assertEqual(len(h["pegs_mm"]), 2)
+        self.assertTrue(h["meets_design"])
+        self.assertGreaterEqual(min(h["measured_swing_deg"]["nod"] + h["measured_swing_deg"]["tilt"]), 25)
+        self.assertEqual(h["measured_swing_deg"]["turn"], [180, 180])
+        self.assertGreaterEqual(h["socket_wall_mm"], 1.2)
+        self.assertEqual(h["stalk_mm"], h["ball_mm"] / 2)
+
+    def test_plain_head(self):
+        h = self.build()
+        self.check(h)
+        self.assertEqual(h["notes"], [])
+        # A bare cylinder head splits into two halves of the same height.
+        self.assertAlmostEqual(h["parts"]["face"]["size_mm"][2], h["parts"]["head_back"]["size_mm"][2], delta=0.1)
+
+    def test_head_with_hair(self):
+        h = self.build("--hair")
+        self.check(h)
+        back, face = h["parts"]["head_back"]["size_mm"], h["parts"]["face"]["size_mm"]
+        # The ponytail stays on the back, including the part below the neckline.
+        self.assertGreater(back[1], 1.5 * face[1])
+        self.assertGreater(back[2], face[2] + 2)
+        self.assertTrue(any("below the neckline" in n for n in h["notes"]))
+
+
 if __name__ == "__main__":
     unittest.main()

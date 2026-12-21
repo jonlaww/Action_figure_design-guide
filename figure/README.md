@@ -85,6 +85,31 @@ The interface radius sets the range. A limb of half-thickness R cut on a radius 
 
 Check these before printing anything: `open_parts` and `parts_with_loose_pieces` should be empty, `parts` should equal `parts_expected`, `neutral_collisions` should be 0, and `volume_retained` shows how much of the solid survived the cuts.
 
+## Build the head
+
+The neck is often too thin to hold a joint, and a face is the part people most want to swap. `head.py` moves the joint into the head and splits the head in two:
+
+~~~bash
+"$BLENDER_BIN" -b --factory-startup --python-exit-code 1 -P figure/cut.py -- private/test_rig.blend private/hero --skip head
+"$BLENDER_BIN" -b --factory-startup --python-exit-code 1 -P figure/head.py -- private/hero
+~~~
+
+It writes `private/hero/head/` with three STLs, `head.blend` and `head.json`. The neck post replaces the cut part that held the head and carries a stalk and ball. The back of the head holds the socket and grips the ball a little past its middle, so the ball snaps in from the front. The face sits on two pegs and pulls straight off without releasing the ball.
+
+Nothing about the head is assumed, so it works on whatever head your character has:
+
+| Decided from your mesh | How |
+|---|---|
+| Ball size and pivot | The largest library ball with a 1.2 mm wall inside this head, seated as low as it fits. A smaller ball is tried if the tilt comes up short. |
+| Split | A plane across the direction the character faces, just in front of the ball. |
+| Pegs | Two 2 mm pegs, or 1.5 mm, as far apart as the head is thick enough to hold them. |
+| Clearance under the head | A shallow dish in the neck and a cone cleared from under the head, sized for `--swing`, 30° by default. |
+| Hair | Hair skinned to the head stays with the half it sits on. Hair hanging below the neckline goes with the head if it does not touch the body. |
+
+`head.json` reports the tilt measured by sweeping the finished parts, the wall around the socket, the snap interference and anything that did not fit, such as a head with no room for pegs.
+
+Hair is not a separate snap-on piece yet: front hair prints with the face and back hair with the back of the head. Hair that rests on the shoulders is fused to the body by the remesh and stays there. The snap and peg fits are nominal and unprinted.
+
 ## The joint library
 
 `joints.py` holds seven joint types: ball and split socket, double ball link, swivel with hinge, double pin hinge, single pin hinge, swivel peg and living hinge. Each entry states its motions, sizes, swing, wall and clearance. To add a joint, append one entry and print a coupon for it.
@@ -99,4 +124,4 @@ Only three joint geometries are cut. A double ball link is built as a ball, and 
 
 Remeshing loses detail smaller than `--voxel`, 0.4 mm by default, and removes internal cavities. The sweep moves one joint at a time and ignores pins, friction and flex. A measured angle shows the shapes clear each other. It says nothing about holding a pose, snapping together without cracking, or printing without supports.
 
-Envelope sizes, swing angles, clearances and strain limits are nominal design values. No joint here has been qualified by a print. Tested with Blender 5.3.1 on a synthetic cylinder character whose diameters are known (ingest from `.blend`, `.fbx` and `.glb`, cutting from `.blend`) and on the nine generated body types at 152 mm, each of which cut into 14 closed parts with all 13 planned joints built. On those bodies the shoulders and hips come out as single hinges and the neck, head and waist mostly as swivels, for the reasons above. No real game character has been run yet. The generated bodies are smooth lofted mannequins with no face, fingers or surface detail. Cutting needs the Manifold boolean solver in Blender 4.5 or later. The older exact solver left open parts in testing.
+Envelope sizes, swing angles, clearances and strain limits are nominal design values. No joint here has been qualified by a print. Tested with Blender 5.3.1 on a synthetic cylinder character whose diameters are known (ingest from `.blend`, `.fbx` and `.glb`, cutting from `.blend`) and on the nine generated body types at 152 mm, each of which cut into 14 closed parts with all 13 planned joints built. On those bodies the shoulders and hips come out as single hinges and the neck, head and waist mostly as swivels, for the reasons above. The head step was run on five heads: the cylinder character with and without a separate hair mesh, and three generated bodies. All gave closed single-piece parts and at least 25° of tilt. No real game character has been run yet. The generated bodies are smooth lofted mannequins with no face, fingers or surface detail. Cutting needs the Manifold boolean solver in Blender 4.5 or later. The older exact solver left open parts in testing.
