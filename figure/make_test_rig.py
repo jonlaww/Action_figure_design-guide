@@ -1,0 +1,72 @@
+"""Build a small rigged test character from cylinders. Blender only.
+
+  blender -b --factory-startup --python-exit-code 1 -P figure/make_test_rig.py -- out.blend
+
+Unreal-style bone names, metres, T-pose, 1.8 m tall. Each cylinder is weighted
+fully to one bone, so every section diameter is known in advance.
+"""
+
+from pathlib import Path
+import sys
+
+import bpy
+from mathutils import Vector
+
+out = Path(sys.argv[sys.argv.index("--") + 1]).resolve()
+bpy.ops.wm.read_factory_settings(use_empty=True)
+
+# name, parent, head, tail, cylinder radius (None for no geometry)
+BONES = [
+    ("pelvis", None, (0, 0, 0.90), (0, 0, 1.05), 0.15),
+    ("spine_01", "pelvis", (0, 0, 1.05), (0, 0, 1.25), 0.14),
+    ("spine_02", "spine_01", (0, 0, 1.25), (0, 0, 1.50), 0.15),
+    ("neck_01", "spine_02", (0, 0, 1.50), (0, 0, 1.58), 0.04),
+    ("head", "neck_01", (0, 0, 1.58), (0, 0, 1.80), 0.10),
+]
+for s, k in (("l", 1), ("r", -1)):
+    BONES += [
+        ("clavicle_" + s, "spine_02", (0.03 * k, 0, 1.45), (0.2 * k, 0, 1.45), None),
+        ("upperarm_" + s, "clavicle_" + s, (0.2 * k, 0, 1.45), (0.48 * k, 0, 1.45), 0.045),
+        ("lowerarm_" + s, "upperarm_" + s, (0.48 * k, 0, 1.45), (0.74 * k, 0, 1.45), 0.035),
+        ("hand_" + s, "lowerarm_" + s, (0.74 * k, 0, 1.45), (0.84 * k, 0, 1.45), 0.03),
+        ("thigh_" + s, "pelvis", (0.09 * k, 0, 0.90), (0.09 * k, 0, 0.50), 0.07),
+        ("calf_" + s, "thigh_" + s, (0.09 * k, 0, 0.50), (0.09 * k, 0, 0.08), 0.05),
+        ("foot_" + s, "calf_" + s, (0.09 * k, 0, 0.08), (0.09 * k, 0, 0.0), 0.04),
+        ("ball_" + s, "foot_" + s, (0.09 * k, -0.1, 0.0), (0.09 * k, -0.18, 0.0), None),
+    ]
+
+arm = bpy.data.armatures.new("Rig")
+rig = bpy.data.objects.new("Rig", arm)
+bpy.context.scene.collection.objects.link(rig)
+bpy.context.view_layer.objects.active = rig
+bpy.ops.object.mode_set(mode="EDIT")
+for name, parent, head, tail, _ in BONES:
+    b = arm.edit_bones.new(name)
+    b.head, b.tail = head, tail
+    if parent:
+        b.parent = arm.edit_bones[parent]
+bpy.ops.object.mode_set(mode="OBJECT")
+
+parts = []
+for name, _, head, tail, radius in BONES:
+    if radius is None:
+        continue
+    a, b = Vector(head), Vector(tail)
+    bpy.ops.mesh.primitive_cylinder_add(
+        vertices=32, radius=radius, depth=(b - a).length, location=(a + b) / 2
+    )
+    o = bpy.context.object
+    o.rotation_euler = (b - a).to_track_quat("Z", "Y").to_euler()
+    o.vertex_groups.new(name=name).add(range(len(o.data.vertices)), 1.0, "REPLACE")
+    parts.append(o)
+bpy.ops.object.select_all(action="DESELECT")
+for o in parts:
+    o.select_set(True)
+bpy.context.view_layer.objects.active = parts[0]
+bpy.ops.object.join()
+body = bpy.context.object
+body.name = "Body"
+bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+body.parent = rig
+body.modifiers.new("Armature", "ARMATURE").object = rig
+bpy.ops.wm.save_as_mainfile(filepath=str(out))

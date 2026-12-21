@@ -7,6 +7,7 @@ Build **Aurora**, a 152 mm articulated figure, and run an optional camera inspec
 | Goal | Start here | What you need |
 |---|---|---|
 | Combine silhouettes or render six views | [Local turnaround tools](turnaround/) | Transparent PNGs or an existing Blender scene |
+| Plan joints for your own rigged character | [Rig to figure planner](figure/) | A rigged FBX, glTF or Blender file, and Blender |
 | Print a joint | [Fit samples](R07_reference/fit_first/) and [assembly order](ASSEMBLY.md) | Bambu Studio, printer and filament |
 | Build the figure | [Eight Aurora print layouts](example/plates/) · [Parts and hardware](example/BOM.csv) | Retained axles, M2 hardware and pads |
 | Edit or pose the model | [Blender guide](BLENDER.md) · [Aurora scene](example/Aurora.blend) | Blender, optional local MCP client |
