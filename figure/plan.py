@@ -30,9 +30,9 @@ def plan(rig, material="PETG", fit=0.9):
     # Left and right share one choice, sized for the thinner of the two.
     paired = {}
     for j in found:
-        if j["section"]:
+        if j.get("cut"):
             key = roles.pair_key(j["bone"])
-            paired[key] = min(paired.get(key, 1e9), j["section"]["inscribed_mm"])
+            paired[key] = min(paired.get(key, 1e9), j["cut"]["inscribed_mm"])
     rows = []
     scale = 1.0
     for j in found:
@@ -50,7 +50,7 @@ def plan(rig, material="PETG", fit=0.9):
             target_deg=lib.ROLES[j["role"]].target_deg if target is None else target,
             reason="No closed outline at this joint. Check weights and mesh",
         )
-        if j["section"]:
+        if j.get("cut"):
             usable = paired[roles.pair_key(j["bone"])] * fit
             c = lib.select(j["role"], usable, target, material)
             row.update(

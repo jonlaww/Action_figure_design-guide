@@ -126,18 +126,19 @@ LIBRARY = (
 class Role:
     needs: frozenset
     target_deg: float  # swing wanted each side of neutral. 0 means not assessed
+    prefer: str = BEND  # motion to keep when a joint cannot cover them all
 
 
 ROLES = {
     "shoulder": Role(frozenset({BEND, SIDE}), 90),
     "elbow": Role(frozenset({BEND}), 135),
-    "wrist": Role(frozenset({TWIST}), 0),
+    "wrist": Role(frozenset({TWIST}), 0, TWIST),
     "hip": Role(frozenset({BEND, SIDE}), 60),
     "knee": Role(frozenset({BEND}), 135),
     "ankle": Role(frozenset({BEND, SIDE}), 30),
-    "neck": Role(frozenset({BEND, SIDE, TWIST}), 30),
-    "head": Role(frozenset({BEND, SIDE, TWIST}), 30),
-    "waist": Role(frozenset({TWIST}), 0),
+    "neck": Role(frozenset({BEND, SIDE, TWIST}), 30, TWIST),
+    "head": Role(frozenset({BEND, SIDE, TWIST}), 30, TWIST),
+    "waist": Role(frozenset({TWIST}), 0, TWIST),
     "finger": Role(frozenset({BEND}), 60),
 }
 
@@ -158,11 +159,13 @@ def _rank(joint, size, role, target, material):
     reach = swing >= target
     ok = full and reach and joint.holds_pose
     covered = len(role.needs & joint.motions)
-    # Best first: fully OK, pose-holding, motions covered, reach, fewest parts, size.
+    # Best first: fully OK, pose-holding, motions covered, the preferred motion,
+    # reach, fewest parts, size.
     return (
         ok,
         joint.holds_pose,
         covered,
+        role.prefer in joint.motions,
         min(swing, target) if target else 1,
         -joint.extra_parts,
         size,

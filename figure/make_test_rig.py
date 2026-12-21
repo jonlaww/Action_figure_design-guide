@@ -25,7 +25,7 @@ BONES = [
 ]
 for s, k in (("l", 1), ("r", -1)):
     BONES += [
-        ("clavicle_" + s, "spine_02", (0.03 * k, 0, 1.45), (0.2 * k, 0, 1.45), None),
+        ("clavicle_" + s, "spine_02", (0.03 * k, 0, 1.45), (0.2 * k, 0, 1.45), 0.05),
         ("upperarm_" + s, "clavicle_" + s, (0.2 * k, 0, 1.45), (0.48 * k, 0, 1.45), 0.045),
         ("lowerarm_" + s, "upperarm_" + s, (0.48 * k, 0, 1.45), (0.74 * k, 0, 1.45), 0.035),
         ("hand_" + s, "lowerarm_" + s, (0.74 * k, 0, 1.45), (0.84 * k, 0, 1.45), 0.03),
@@ -46,6 +46,12 @@ for name, parent, head, tail, _ in BONES:
     if parent:
         b.parent = arm.edit_bones[parent]
 bpy.ops.object.mode_set(mode="OBJECT")
+# A rig limit on the hips, so the planner has a requirement to read.
+for s in "lr":
+    limit = rig.pose.bones["thigh_" + s].constraints.new("LIMIT_ROTATION")
+    limit.use_limit_x = limit.use_limit_z = True
+    limit.min_x = limit.min_z = -0.5236
+    limit.max_x = limit.max_z = 0.5236
 
 parts = []
 for name, _, head, tail, radius in BONES:

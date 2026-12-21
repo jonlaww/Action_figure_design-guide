@@ -112,7 +112,7 @@ class TestPlan(unittest.TestCase):
                 side=side,
                 bone_length_mm=20,
                 parent_segment="body",
-                section=d and dict(inscribed_mm=d),
+                cut=d and dict(inscribed_mm=d),
                 rig_limits_deg={},
             )
 
@@ -136,24 +136,35 @@ class TestPlan(unittest.TestCase):
         self.assertEqual([x["status"] for x in r["joints"]], ["UNKNOWN", "OK"])
 
 
+def blender(script, *rest):
+    subprocess.run(
+        [BLENDER, "-b", "--factory-startup", "--python-exit-code", "1"]
+        + ["-P", str(HERE / script), "--"]
+        + [str(x) for x in rest],
+        check=True,
+        capture_output=True,
+        timeout=600,
+    )
+
+
 @unittest.skipUnless(Path(BLENDER).exists(), "Blender not found")
-class TestIngest(unittest.TestCase):
+class TestBlender(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(tmp.cleanup)
+        cls.out = out = Path(tmp.name) / "out"
+        source = Path(tmp.name) / "rig.blend"
+        blender("make_test_rig.py", source)
+        blender("ingest.py", source, out, "--height", "152")
+        cls.rig = json.loads((out / "rig.json").read_text())
+        (out / "plan.json").write_text(json.dumps(plan(cls.rig)))
+        blender("cut.py", source, out)
+        cls.cut = json.loads((out / "cut/cut.json").read_text())
+        cls.stl = sorted(f.stem for f in (out / "cut/STL").glob("*.stl"))
+
     def test_known_cylinders(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            tmp = Path(tmp)
-            for script, rest in [
-                ("make_test_rig.py", [tmp / "rig.blend"]),
-                ("ingest.py", [tmp / "rig.blend", tmp / "out", "--height", "152"]),
-            ]:
-                subprocess.run(
-                    [BLENDER, "-b", "--factory-startup", "--python-exit-code", "1"]
-                    + ["-P", str(HERE / script), "--"]
-                    + [str(x) for x in rest],
-                    check=True,
-                    capture_output=True,
-                    timeout=240,
-                )
-            rig = json.loads((tmp / "out/rig.json").read_text())
+        rig = self.rig
         self.assertEqual(len(rig["joints"]), 15)
         self.assertIn("clavicle_l", rig["unmapped_bones"])
         mm = 152 / 1.8
@@ -164,6 +175,34 @@ class TestIngest(unittest.TestCase):
                 want = 2 * radius[key] * mm
                 self.assertAlmostEqual(j["section"]["inscribed_mm"], want, delta=want * 0.01)
         self.assertEqual(plan(rig)["summary"]["unknown"], 0)
+
+    def test_cut_moves_to_the_narrow_side(self):
+        cut = {j["bone"]: j["cut"] for j in self.rig["joints"]}
+        self.assertEqual(cut["head"]["side"], "parent")
+        self.assertEqual(cut["thigh_l"]["side"], "child")
+
+    def test_rig_limit_becomes_the_target(self):
+        row = {r["bone"]: r for r in plan(self.rig)["joints"]}["thigh_l"]
+        self.assertEqual((row["target_deg"], row["joint"]), (30, "ball"))
+
+    def test_parts_are_closed_and_separate(self):
+        s = self.cut["summary"]
+        self.assertEqual(s["joints_built"], 13)
+        self.assertEqual((s["parts"], s["parts_expected"]), (14, 14))
+        self.assertEqual(len(self.stl), 14)
+        self.assertEqual(s["open_parts"] + s["parts_with_loose_pieces"], [])
+        self.assertEqual(s["neutral_collisions"], 0)
+        self.assertTrue(0.9 < s["volume_retained"] < 1.02)
+        self.assertEqual(
+            {j["built"] for j in self.cut["joints"]}, {"ball", "hinge", "swivel", "none"}
+        )
+
+    def test_measured_motion_matches_design(self):
+        s = self.cut["summary"]
+        self.assertEqual(s["joints_meeting_design"], s["joints_built"])
+        knee = {j["bone"]: j for j in self.cut["joints"]}["calf_l"]
+        self.assertGreaterEqual(min(knee["measured_swing_deg"]), 125)
+        self.assertEqual(set(knee["stopped_by"]), {"thigh_l"})
 
 
 if __name__ == "__main__":

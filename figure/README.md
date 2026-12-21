@@ -1,10 +1,10 @@
-# Plan joints for your own rigged character
+# Turn your own rigged character into jointed parts
 
-Give the tools a rigged character from Blender or Unreal. They scale it to figure height, read the skeleton and skin weights, measure the limb at every joint, and choose a joint that fits. The character's surface is the fixed input. This step plans and reports. It does not cut the mesh yet.
+Give the tools a rigged character from Blender or Unreal. They scale it to figure height, read the skeleton and skin weights, measure the limb at every joint, choose a joint that fits, cut the body into parts and measure how far each joint really moves. The character's surface is the fixed input.
 
 ## Try it
 
-Run from the repository root with Blender 4.3 or later. No Python packages are needed outside Blender. Keep your own characters and outputs under the ignored `private/` directory, and use a new output folder for each run.
+Run from the repository root with Blender 4.5 or later. No Python packages are needed outside Blender. Keep your own characters and outputs under the ignored `private/` directory, and use a new output folder for each run.
 
 ~~~bash
 export BLENDER_BIN=/Applications/Blender.app/Contents/MacOS/Blender
@@ -12,9 +12,10 @@ python3 figure/test_figure.py
 "$BLENDER_BIN" -b --factory-startup --python-exit-code 1 -P figure/make_test_rig.py -- private/test_rig.blend
 "$BLENDER_BIN" -b --factory-startup --python-exit-code 1 -P figure/ingest.py -- private/test_rig.blend private/hero --height 152
 python3 figure/plan.py private/hero --material PETG
+"$BLENDER_BIN" -b --factory-startup --python-exit-code 1 -P figure/cut.py -- private/test_rig.blend private/hero
 ~~~
 
-The last command prints one line per joint and writes `plan.json` and `plan.csv` beside `rig.json`.
+`plan.py` prints one line per joint and writes `plan.json` and `plan.csv` beside `rig.json`. `cut.py` writes `private/hero/cut/` with one STL per part, `figure.blend` for inspection and `cut.json`.
 
 ## Bring your own character
 
@@ -35,6 +36,22 @@ Bone names decide which bones become joints. Unreal mannequin, Rigify and Mixamo
 
 Targets come from the role table in `joints.py`. A Limit Rotation constraint or IK limit on a bone overrides the default, so the rig's own range becomes the requirement.
 
+## Cut the parts
+
+`cut.py` first remeshes the character into one closed solid at figure scale, then separates it at each planned joint. Every interface is a surface of revolution about the pivot, so the two parts slide on it and the outside of the figure is unchanged in the neutral pose apart from a 0.2 mm seam.
+
+| Built joint | Interface | Retention |
+|---|---|---|
+| Ball | Sphere. The child keeps a dome that turns inside a cup in the parent | A ball on a stalk from the parent snaps into a slitted socket in the dome |
+| Hinge | Cylinder about the pin. A centre tongue on the child, two ears on the parent | A pin you supply through both. The hole is a running fit in the tongue |
+| Swivel | Flat plane | A peg on the child in a hole in the parent. Friction only |
+
+The interface radius sets the range. A limb of half-thickness R cut on a radius ρ can swing 2·acos(R/ρ) before the limbs meet, so a deeper bend needs a longer knuckle. The tool picks ρ for the target and shortens it when a neighbouring joint is in the way.
+
+`cut.json` then reports what a collision sweep measured. For each joint it rotates the moving parts in steps until they touch a fixed part, in both directions on each axis, and records the angle reached and the part that stopped it. `joints_meeting_design` counts joints whose own interface delivers the designed swing. Running into a different limb, such as one thigh against the other, is reported in `stopped_by` and does not count against the joint.
+
+Check these before printing anything: `open_parts` and `parts_with_loose_pieces` should be empty, `parts` should equal `parts_expected`, `neutral_collisions` should be 0, and `volume_retained` shows how much of the solid survived the cuts.
+
 ## The joint library
 
 `joints.py` holds seven joint types: ball and split socket, double ball link, swivel with hinge, double pin hinge, single pin hinge, swivel peg and living hinge. Each entry states its motions, sizes, swing, wall and clearance. To add a joint, append one entry and print a coupon for it.
@@ -43,6 +60,10 @@ The living hinge is the compliant option. Its swing is computed from strip thick
 
 ## Limits
 
-Diameters come from one planar cut per joint, 12% along the bone, through the base mesh before modifiers. The value is the largest circle centred in the outline. Overlapping clothing meshes, loose weights and limbs that touch in the rest pose can mislead it. Open or non-manifold meshes are listed in `open_meshes` because the later cutting step will need them closed.
+Diameters come from planar cuts 12% along the bone on the child side and 12% back on the parent side, through the base mesh before modifiers. The joint goes at the narrower of the two, and its pivot sits at the centre of that outline, not at the bone head. The value is the largest circle centred in the outline. Overlapping clothing meshes, loose weights and limbs that touch in the rest pose can mislead it. Open or non-manifold meshes are listed in `open_meshes` because the later cutting step will need them closed.
 
-Envelope sizes, swing angles and strain limits are nominal design values. No joint here has been qualified by a print. Tested on a synthetic cylinder character whose diameters are known, loaded from `.blend`, `.fbx` and `.glb` with Blender 5.3.1. No real game character has been run yet.
+Only three joint geometries are cut. A double ball link is built as a ball, and a double hinge or swivel with hinge is built as a single hinge, so the side-to-side motion the plan promised for those is not delivered yet. Living hinges are planned but not cut. Each case is named in the `note` field. The hinge axis is assumed perpendicular to the limb and to the direction the feet point.
+
+Remeshing loses detail smaller than `--voxel`, 0.4 mm by default, and removes internal cavities. The sweep moves one joint at a time and ignores pins, friction and flex. A measured angle shows the shapes clear each other. It says nothing about holding a pose, snapping together without cracking, or printing without supports.
+
+Envelope sizes, swing angles, clearances and strain limits are nominal design values. No joint here has been qualified by a print. Tested on a synthetic cylinder character whose diameters are known, with Blender 5.3.1: ingest from `.blend`, `.fbx` and `.glb`, cutting from `.blend`. No real game character has been run yet. Cutting needs the Manifold boolean solver in Blender 4.5 or later. The older exact solver left open parts in testing.
