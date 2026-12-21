@@ -232,7 +232,7 @@ class Character:
                 p_axis,
                 self.index[self.segment_of[pb]],
             )
-        # Move to the parent side only when it is clearly the neck of the junction.
-        if parent and (not child or parent["overall_mm"] < 0.85 * child["overall_mm"]):
+        # Cut on whichever side is narrower. A tie stays inside the child.
+        if parent and (not child or parent["overall_mm"] < child["overall_mm"] - 0.05):
             return child, dict(parent, side="parent")
         return child, child and dict(child, side="child")

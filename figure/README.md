@@ -17,6 +17,39 @@ python3 figure/plan.py private/hero --material PETG
 
 `plan.py` prints one line per joint and writes `plan.json` and `plan.csv` beside `rig.json`. `cut.py` writes `private/hero/cut/` with one STL per part, `figure.blend` for inspection and `cut.json`.
 
+## Start from a generated body
+
+No character yet? `body.py` makes one from a single reference: torso length, measured from the hip joints to the shoulder line. Every other dimension is a ratio of it. Everything is in millimetres.
+
+~~~bash
+python3 figure/studio.py --open
+~~~
+
+The studio runs on your machine only, at `http://127.0.0.1:8765`. Pick one of nine body types from the carousel (average, athletic, slender, stocky, heroic, long-limbed, compact, curvy, youth), then set the torso length, the height, or both. Type a new value into any dimension and the rest recalculate. The page shows each joint's type, size, clearance, wall, swing, length and position, flags dimensions outside the typical range, and downloads the result as `spec.json`.
+
+The same solver runs from the command line, and the generated body goes through the same ingest, plan and cut steps as any other character:
+
+~~~bash
+python3 figure/body.py --type heroic --torso 44 --height 170 --set thigh_length=50 --out private/hero/spec.json
+"$BLENDER_BIN" -b --factory-startup --python-exit-code 1 -P figure/make_body.py -- private/hero/spec.json private/hero/body.blend
+"$BLENDER_BIN" -b --factory-startup --python-exit-code 1 -P figure/ingest.py -- private/hero/body.blend private/hero/run --height 170
+python3 figure/plan.py private/hero/run
+"$BLENDER_BIN" -b --factory-startup --python-exit-code 1 -P figure/cut.py -- private/hero/body.blend private/hero/run
+~~~
+
+How the solver fills in the numbers:
+
+| You give | What happens |
+|---|---|
+| Torso length | Every dimension is its ratio times the torso. Height follows. |
+| Height | The torso is solved so head, neck, torso, thigh, shin and ankle add up to the height. |
+| Torso and height | Lengths and girths follow the torso. Thigh and shin stretch to reach the height and are marked `fitted`. |
+| `--set NAME=MM` | That dimension is kept as typed and marked `user`. The others still follow the torso. A value more than 15% from the type's ratio gets a warning, not a refusal. |
+
+`--nozzle`, `--tolerance` and `--material` feed the joints: tolerance is added to every joint clearance, joint walls are at least two nozzle widths, and any limb thinner than two body walls (a body wall is three nozzle widths, at least 1.2 mm) is listed as fragile. `spec.json` also carries the smallest wall, the seam gap, an articulation score and the scale at which every joint would fit.
+
+Segment length ratios start from Drillis and Contini's published fractions of stature, converted to fractions of torso length. Girths, depths and the body-type multipliers are estimates chosen to look right, not survey data. Edit `BASE` and `TYPES` in `body.py` to change them.
+
 ## Bring your own character
 
 Export a skeletal mesh as `.fbx`, `.glb` or `.gltf`, or pass a `.blend` directly. From Unreal, export the Skeletal Mesh asset as FBX. The character needs an armature, skin weights, a rest pose standing along +Z, and limbs that are separate in the rest pose (T-pose or A-pose).
@@ -46,7 +79,7 @@ Targets come from the role table in `joints.py`. A Limit Rotation constraint or 
 | Hinge | Cylinder about the pin. A centre tongue on the child, two ears on the parent | A pin you supply through both. The hole is a running fit in the tongue |
 | Swivel | Flat plane | A peg on the child in a hole in the parent. Friction only |
 
-The interface radius sets the range. A limb of half-thickness R cut on a radius ρ can swing 2·acos(R/ρ) before the limbs meet, so a deeper bend needs a longer knuckle. The tool picks ρ for the target and shortens it when a neighbouring joint is in the way.
+The interface radius sets the range. A limb of half-thickness R cut on a radius ρ can swing 2·acos(R/ρ) before the limbs meet, so a deeper bend needs a longer knuckle. The tool picks ρ for the target and shortens it when a neighbouring joint is in the way. Mirrored hinges on one pin line, such as the hips, share the space between them. A ball with no room left is built as a flat swivel when the joint needs twist. Shavings under 0.5 mm³ left by a cut are dropped.
 
 `cut.json` then reports what a collision sweep measured. For each joint it rotates the moving parts in steps until they touch a fixed part, in both directions on each axis, and records the angle reached and the part that stopped it. `joints_meeting_design` counts joints whose own interface delivers the designed swing. Running into a different limb, such as one thigh against the other, is reported in `stopped_by` and does not count against the joint.
 
@@ -66,4 +99,4 @@ Only three joint geometries are cut. A double ball link is built as a ball, and 
 
 Remeshing loses detail smaller than `--voxel`, 0.4 mm by default, and removes internal cavities. The sweep moves one joint at a time and ignores pins, friction and flex. A measured angle shows the shapes clear each other. It says nothing about holding a pose, snapping together without cracking, or printing without supports.
 
-Envelope sizes, swing angles, clearances and strain limits are nominal design values. No joint here has been qualified by a print. Tested on a synthetic cylinder character whose diameters are known, with Blender 5.3.1: ingest from `.blend`, `.fbx` and `.glb`, cutting from `.blend`. No real game character has been run yet. Cutting needs the Manifold boolean solver in Blender 4.5 or later. The older exact solver left open parts in testing.
+Envelope sizes, swing angles, clearances and strain limits are nominal design values. No joint here has been qualified by a print. Tested with Blender 5.3.1 on a synthetic cylinder character whose diameters are known (ingest from `.blend`, `.fbx` and `.glb`, cutting from `.blend`) and on the nine generated body types at 152 mm, each of which cut into 14 closed parts with all 13 planned joints built. On those bodies the shoulders and hips come out as single hinges and the neck, head and waist mostly as swivels, for the reasons above. No real game character has been run yet. The generated bodies are smooth lofted mannequins with no face, fingers or surface detail. Cutting needs the Manifold boolean solver in Blender 4.5 or later. The older exact solver left open parts in testing.

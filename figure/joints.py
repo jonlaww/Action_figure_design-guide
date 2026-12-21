@@ -160,7 +160,7 @@ def _rank(joint, size, role, target, material):
     ok = full and reach and joint.holds_pose
     covered = len(role.needs & joint.motions)
     # Best first: fully OK, pose-holding, motions covered, the preferred motion,
-    # reach, fewest parts, size.
+    # reach, fewest parts, size, least surplus motion.
     return (
         ok,
         joint.holds_pose,
@@ -169,6 +169,7 @@ def _rank(joint, size, role, target, material):
         min(swing, target) if target else 1,
         -joint.extra_parts,
         size,
+        -len(joint.motions - role.needs),  # then no more mechanism than needed
     )
 
 

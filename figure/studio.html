@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Body studio</title>
+<style>
+:root {
+  --bg: #f4f5f2; --panel: #ffffff; --ink: #1c2422; --muted: #5d6b67; --line: #dfe3de;
+  --accent: #0f6f66; --accent-soft: #d9efec; --ok: #1f8a4c; --limited: #b26a00; --fused: #a23a3a;
+  --figure: #c8d6d2; --figure-edge: #49615c;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141917; --panel: #1d2422; --ink: #e8edeb; --muted: #9aa8a4; --line: #2f3a37;
+    --accent: #5fd0c2; --accent-soft: #17403b; --ok: #5ccf8a; --limited: #f0b354; --fused: #ef8a8a;
+    --figure: #34423f; --figure-edge: #a9c0ba;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { padding: 18px 24px 6px; display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+h1 { font-size: 20px; margin: 0; letter-spacing: -0.01em; }
+header p { margin: 0; color: var(--muted); }
+h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+.num { font-variant-numeric: tabular-nums; }
+
+.carousel { display: flex; align-items: stretch; gap: 8px; padding: 10px 24px 14px; }
+.carousel > button { width: 36px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 10px; font-size: 18px; cursor: pointer; }
+.carousel > button:hover { border-color: var(--accent); }
+.track { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 2px; flex: 1; scrollbar-width: thin; }
+.card { flex: 0 0 132px; scroll-snap-align: center; background: var(--panel); border: 1.5px solid var(--line); border-radius: 12px; padding: 8px 8px 10px; cursor: pointer; text-align: center; color: inherit; font: inherit; }
+.card svg { width: 100%; height: 120px; display: block; }
+.card strong { display: block; font-size: 14px; }
+.card span { color: var(--muted); font-size: 12px; }
+.card[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.card:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+main { display: grid; grid-template-columns: minmax(280px, 400px) 1fr; gap: 16px; padding: 0 24px 32px; align-items: start; }
+@media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+section { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+.stack { display: grid; gap: 16px; }
+#preview { position: sticky; top: 12px; }
+#figure { width: 100%; height: auto; max-height: 72vh; display: block; }
+#blurb { color: var(--muted); margin: 0 0 8px; }
+.facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.facts div { background: var(--bg); border-radius: 10px; padding: 8px 10px; }
+.facts b { display: block; font-size: 17px; }
+.facts span { color: var(--muted); font-size: 12px; }
+
+.row { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; }
+label.field { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+input[type=number], select { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; width: 110px; }
+input[type=number]:disabled { opacity: 0.6; }
+.modes { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+.modes label { border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; cursor: pointer; font-size: 13px; }
+.modes input { position: absolute; opacity: 0; }
+.modes input:checked + span { color: var(--accent); font-weight: 600; }
+.modes label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12px; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+td { padding: 4px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+td.r, th.r { text-align: right; }
+td input[type=number] { width: 84px; text-align: right; padding: 4px 6px; }
+tr.user td:first-child { font-weight: 600; }
+tr.odd input { border-color: var(--limited); }
+.tag { font-size: 11px; padding: 2px 7px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+.OK { color: var(--ok); } .LIMITED { color: var(--limited); } .FUSED { color: var(--fused); }
+button.link { border: 0; background: none; color: var(--accent); cursor: pointer; font: inherit; font-size: 12px; padding: 0; }
+.scroll { overflow-x: auto; }
+#warnings { margin: 0; padding-left: 18px; color: var(--limited); }
+#warnings:empty::before { content: "No warnings."; color: var(--muted); margin-left: -18px; }
+.actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+button.primary { background: var(--accent); color: var(--panel); border: 0; border-radius: 10px; padding: 9px 16px; font: inherit; font-weight: 600; cursor: pointer; }
+code { background: var(--bg); padding: 6px 8px; border-radius: 8px; display: block; overflow-x: auto; font-size: 12.5px; white-space: nowrap; }
+#error { color: var(--fused); min-height: 1.4em; margin: 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Body studio</h1>
+  <p>Pick a body type, set the torso length, and every other dimension follows. All sizes in millimetres.</p>
+</header>
+
+<div class="carousel" aria-label="Body types">
+  <button id="prev" aria-label="Previous body type">&#8249;</button>
+  <div class="track" id="track"></div>
+  <button id="next" aria-label="Next body type">&#8250;</button>
+</div>
+
+<main>
+  <section id="preview">
+    <h2 id="type-name">Figure</h2>
+    <p id="blurb"></p>
+    <svg id="figure" role="img" aria-label="Front view of the figure"></svg>
+    <div class="facts">
+      <div><b class="num" id="f-height"></b><span>height, mm</span></div>
+      <div><b class="num" id="f-torso"></b><span>torso, mm</span></div>
+      <div><b class="num" id="f-heads"></b><span>heads tall</span></div>
+      <div><b class="num" id="f-leg"></b><span>leg to torso</span></div>
+      <div><b class="num" id="f-arm"></b><span>arm to torso</span></div>
+      <div><b class="num" id="f-score"></b><span>joints OK</span></div>
+    </div>
+  </section>
+
+  <div class="stack">
+    <section>
+      <h2>Reference size</h2>
+      <div class="modes" role="radiogroup" aria-label="What to fix">
+        <label><input type="radio" name="mode" value="torso"><span>Set torso length</span></label>
+        <label><input type="radio" name="mode" value="height" checked><span>Set height</span></label>
+        <label><input type="radio" name="mode" value="both"><span>Set both, legs adjust</span></label>
+      </div>
+      <div class="row">
+        <label class="field">Torso length, mm<input type="number" id="torso" min="5" max="3000" step="0.1"></label>
+        <label class="field">Height, mm<input type="number" id="height" min="5" max="3000" step="0.5" value="152"></label>
+      </div>
+      <p id="error" role="alert"></p>
+    </section>
+
+    <section>
+      <h2>Dimensions</h2>
+      <div class="scroll"><table>
+        <thead><tr><th>Dimension</th><th class="r">mm</th><th class="r">&times; torso</th><th class="r">Typical, mm</th><th></th></tr></thead>
+        <tbody id="dims"></tbody>
+      </table></div>
+    </section>
+
+    <section>
+      <h2>Joints</h2>
+      <div class="scroll"><table>
+        <thead><tr><th>Joint</th><th>Type</th><th class="r">Size</th><th class="r">Clearance</th><th class="r">Wall</th><th class="r">Swing</th><th class="r">Length</th><th class="r">Position x, y, z</th><th></th></tr></thead>
+        <tbody id="joints"></tbody>
+      </table></div>
+    </section>
+
+    <section>
+      <h2>Printer</h2>
+      <div class="row">
+        <label class="field">Nozzle, mm<input type="number" id="nozzle" min="0.1" max="1.2" step="0.05"></label>
+        <label class="field">Extra clearance, mm<input type="number" id="tolerance" min="0" max="0.5" step="0.01"></label>
+        <label class="field">Joint fill of limb<input type="number" id="fit" min="0.5" max="1" step="0.05"></label>
+        <label class="field">Material<select id="material"></select></label>
+      </div>
+    </section>
+
+    <section>
+      <h2>Checks</h2>
+      <ul id="warnings"></ul>
+    </section>
+
+    <section>
+      <h2>Take it further</h2>
+      <div class="actions">
+        <button class="primary" id="download">Download spec.json</button>
+        <span id="scale-note" style="color:var(--muted)"></span>
+      </div>
+      <p style="color:var(--muted);margin:12px 0 6px">The same figure from the command line:</p>
+      <code id="cli"></code>
+    </section>
+  </div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const NS = "http://www.w3.org/2000/svg";
+const state = { type: "average", overrides: {}, spec: null, types: [] };
+
+function el(tag, attrs = {}, text) {
+  const node = tag === "svg" || attrs.__svg ? document.createElementNS(NS, tag) : document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) if (k !== "__svg") node.setAttribute(k, v);
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+const svg = (tag, attrs, text) => el(tag, { ...attrs, __svg: 1 }, text);
+
+function drawFigure(target, outline, joints, marks) {
+  target.replaceChildren();
+  const xs = outline.flatMap(s => s.points.map(p => p[0]));
+  const zs = outline.flatMap(s => s.points.map(p => p[1]));
+  const pad = marks ? 14 : 3;
+  const minX = Math.min(...xs) - pad - (marks ? 26 : 0), maxX = Math.max(...xs) + pad;
+  const top = Math.max(...zs) + pad, bottom = Math.min(...zs) - pad;
+  target.setAttribute("viewBox", `${minX} ${-top} ${maxX - minX} ${top - bottom}`);
+  for (const s of outline) {
+    target.append(svg("polygon", {
+      points: s.points.map(p => `${p[0]},${-p[1]}`).join(" "),
+      fill: "var(--figure)", stroke: "var(--figure-edge)", "stroke-width": marks ? 0.35 : 0.8, "stroke-linejoin": "round",
+    }));
+  }
+  if (!marks) return;
+  const x = minX + 8, line = (a, b, label, dx) => {
+    target.append(svg("path", { d: `M${x + dx} ${-a}V${-b}M${x + dx - 2} ${-a}h4M${x + dx - 2} ${-b}h4`, stroke: "var(--accent)", "stroke-width": 0.5, fill: "none" }));
+    const t = svg("text", { x: x + dx - 3, y: -(a + b) / 2, "font-size": 4.6, fill: "var(--accent)", "text-anchor": "middle", transform: `rotate(-90 ${x + dx - 3} ${-(a + b) / 2})` }, label);
+    target.append(t);
+  };
+  line(0, marks.height, `height ${marks.height.toFixed(1)} mm`, 0);
+  line(marks.hip, marks.shoulder, `torso ${marks.torso.toFixed(1)} mm`, 12);
+  for (const j of joints) {
+    const dot = svg("circle", { cx: j.position_mm[0], cy: -j.position_mm[2], r: 1.7, fill: `var(--${j.status === "OK" ? "ok" : j.status === "LIMITED" ? "limited" : "fused"})`, stroke: "var(--panel)", "stroke-width": 0.5 });
+    dot.append(svg("title", {}, `${j.bone}: ${j.label}${j.size_mm ? ", " + j.size_mm + " mm" : ""}`));
+    target.append(dot);
+  }
+}
+
+function buildCarousel() {
+  const track = $("track");
+  track.replaceChildren();
+  for (const t of state.types) {
+    const card = el("button", { class: "card", type: "button", "aria-pressed": String(t.key === state.type), "data-key": t.key, title: t.blurb });
+    const mini = svg("svg", { "aria-hidden": "true" });
+    drawFigure(mini, t.outline, [], null);
+    card.append(mini, el("strong", {}, t.label), el("span", { class: "num" }, `${t.heads_tall} heads`));
+    card.addEventListener("click", () => choose(t.key));
+    track.append(card);
+  }
+}
+
+function choose(key) {
+  state.type = key;
+  state.overrides = {};
+  for (const card of $("track").children) {
+    const on = card.dataset.key === key;
+    card.setAttribute("aria-pressed", String(on));
+    if (on) card.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+  }
+  solve();
+}
+
+function step(delta) {
+  const i = state.types.findIndex(t => t.key === state.type);
+  choose(state.types[(i + delta + state.types.length) % state.types.length].key);
+}
+
+function request() {
+  const mode = document.querySelector("input[name=mode]:checked").value;
+  const req = {
+    body_type: state.type,
+    overrides: state.overrides,
+    printer: { nozzle_mm: +$("nozzle").value, tolerance_mm: +$("tolerance").value, fit: +$("fit").value, material: $("material").value },
+  };
+  if (mode !== "height") req.torso_mm = +$("torso").value;
+  if (mode !== "torso") req.height_mm = +$("height").value;
+  return req;
+}
+
+let timer = 0, serial = 0;
+function solveSoon() { clearTimeout(timer); timer = setTimeout(solve, 160); }
+
+async function solve() {
+  const mine = ++serial;
+  const mode = document.querySelector("input[name=mode]:checked").value;
+  $("torso").disabled = mode === "height";
+  $("height").disabled = mode === "torso";
+  try {
+    const res = await fetch("/solve", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request()) });
+    const data = await res.json();
+    if (mine !== serial) return;
+    if (!res.ok) { $("error").textContent = data.error; return; }
+    $("error").textContent = "";
+    state.spec = data;
+    render(mode);
+  } catch (e) {
+    $("error").textContent = "The studio server is not answering. Is studio.py still running?";
+  }
+}
+
+function render(mode) {
+  const s = state.spec, d = s.derived;
+  const type = state.types.find(t => t.key === s.body_type);
+  $("type-name").textContent = s.label;
+  $("blurb").textContent = type.blurb;
+  if (mode === "height") $("torso").value = s.reference.torso_length_mm;
+  if (mode === "torso") $("height").value = d.height_mm;
+  $("f-height").textContent = d.height_mm.toFixed(1);
+  $("f-torso").textContent = s.reference.torso_length_mm.toFixed(1);
+  $("f-heads").textContent = d.heads_tall.toFixed(2);
+  $("f-leg").textContent = d.leg_to_torso.toFixed(2);
+  $("f-arm").textContent = d.arm_to_torso.toFixed(2);
+  const ok = s.joints.filter(j => j.status === "OK").length;
+  $("f-score").textContent = `${ok} / ${s.joints.length}`;
+
+  const hip = s.bones.find(b => b.name === "thigh_l").head[2];
+  drawFigure($("figure"), s.outline, s.joints, { height: d.height_mm, torso: s.reference.torso_length_mm, hip, shoulder: hip + s.reference.torso_length_mm });
+
+  const dims = $("dims");
+  const focused = document.activeElement && document.activeElement.dataset.dim;
+  dims.replaceChildren();
+  for (const [key, v] of Object.entries(s.dimensions)) {
+    if (key === "torso_length") continue;
+    const tr = el("tr", { class: (v.source === "user" ? "user " : "") + (v.typical ? "" : "odd") });
+    const input = el("input", { type: "number", min: 0.1, step: 0.1, value: v.mm, "data-dim": key, "aria-label": v.label + " in millimetres" });
+    input.addEventListener("input", () => {
+      const n = parseFloat(input.value);
+      if (n > 0) { state.overrides[key] = n; solveSoon(); }
+    });
+    const cell = el("td", { class: "r" }); cell.append(input);
+    const last = el("td");
+    if (v.source === "user") {
+      const reset = el("button", { class: "link", type: "button" }, "reset");
+      reset.addEventListener("click", () => { delete state.overrides[key]; solve(); });
+      last.append(reset);
+    } else if (v.source === "fitted") last.textContent = "fitted";
+    tr.append(el("td", {}, v.label), cell, el("td", { class: "r num" }, v.ratio.toFixed(3)), el("td", { class: "r num" }, `${v.typical_mm[0].toFixed(1)} – ${v.typical_mm[1].toFixed(1)}`), last);
+    dims.append(tr);
+  }
+  if (focused) {
+    const again = dims.querySelector(`[data-dim="${focused}"]`);
+    if (again) { again.focus(); const n = again.value.length; try { again.setSelectionRange(n, n); } catch (e) {} }
+  }
+
+  const joints = $("joints");
+  joints.replaceChildren();
+  for (const j of s.joints) {
+    const tr = el("tr");
+    const tag = el("td"); tag.append(el("span", { class: "tag " + j.status }, j.status === "OK" ? "OK" : j.status === "LIMITED" ? "Limited" : "Fused"));
+    tr.append(
+      el("td", {}, `${j.role} ${j.bone.endsWith("_l") ? "L" : j.bone.endsWith("_r") ? "R" : ""}`),
+      el("td", {}, j.label),
+      el("td", { class: "r num" }, j.size_mm ? j.size_mm.toFixed(2) : "–"),
+      el("td", { class: "r num" }, j.size_mm ? j.clearance_mm.toFixed(2) : "–"),
+      el("td", { class: "r num" }, j.size_mm ? j.wall_mm.toFixed(2) : "–"),
+      el("td", { class: "r num" }, j.size_mm ? `±${j.swing_deg.toFixed(0)}°` : "–"),
+      el("td", { class: "r num" }, j.length_mm ? j.length_mm.toFixed(1) : "–"),
+      el("td", { class: "r num" }, j.position_mm.map(x => x.toFixed(1)).join(", ")),
+      tag);
+    joints.append(tr);
+  }
+
+  const list = $("warnings");
+  list.replaceChildren(...s.warnings.map(w => el("li", {}, w)));
+  const m = s.manufacturing;
+  $("scale-note").textContent = m.scale_for_all_ok > 1
+    ? `Every joint would be OK at ${(d.height_mm * m.scale_for_all_ok).toFixed(0)} mm tall.`
+    : "Every joint fits at this size.";
+
+  const parts = [`python3 figure/body.py --type ${s.body_type}`];
+  const req = request();
+  if (req.torso_mm) parts.push(`--torso ${req.torso_mm}`);
+  if (req.height_mm) parts.push(`--height ${req.height_mm}`);
+  for (const [k, v] of Object.entries(state.overrides)) parts.push(`--set ${k}=${v}`);
+  parts.push(`--nozzle ${req.printer.nozzle_mm} --tolerance ${req.printer.tolerance_mm} --material ${req.printer.material}`, "--out private/hero/spec.json");
+  $("cli").textContent = parts.join(" ");
+}
+
+$("download").addEventListener("click", () => {
+  if (!state.spec) return;
+  const a = el("a", { href: URL.createObjectURL(new Blob([JSON.stringify(state.spec, null, 2)], { type: "application/json" })), download: "spec.json" });
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+$("prev").addEventListener("click", () => step(-1));
+$("next").addEventListener("click", () => step(1));
+$("track").addEventListener("keydown", e => {
+  if (e.key === "ArrowRight") { step(1); e.preventDefault(); }
+  if (e.key === "ArrowLeft") { step(-1); e.preventDefault(); }
+});
+for (const id of ["torso", "height", "nozzle", "tolerance", "fit", "material"]) $(id).addEventListener("input", solveSoon);
+for (const r of document.querySelectorAll("input[name=mode]")) r.addEventListener("change", solve);
+
+(async () => {
+  const info = await (await fetch("/types")).json();
+  state.types = info.types;
+  $("nozzle").value = info.printer.nozzle_mm;
+  $("tolerance").value = info.printer.tolerance_mm;
+  $("fit").value = info.printer.fit;
+  $("material").replaceChildren(...info.materials.map(m => el("option", m === info.printer.material ? { selected: "" } : {}, m)));
+  buildCarousel();
+  solve();
+})();
+</script>
+</body>
+</html>

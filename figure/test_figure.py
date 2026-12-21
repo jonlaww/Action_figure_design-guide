@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import body
 import joints
 import roles
 from plan import plan
@@ -136,6 +137,109 @@ class TestPlan(unittest.TestCase):
         self.assertEqual([x["status"] for x in r["joints"]], ["UNKNOWN", "OK"])
 
 
+class TestBody(unittest.TestCase):
+    def test_height_solves_the_torso(self):
+        s = body.solve("average", height_mm=152)
+        mm = {k: v["mm"] for k, v in s["dimensions"].items()}
+        self.assertAlmostEqual(s["reference"]["torso_length_mm"], 43.78, places=2)
+        self.assertAlmostEqual(sum(mm[k] for k in body.STACK), 152, delta=0.05)
+        self.assertAlmostEqual(s["derived"]["heads_tall"], 7.7, delta=0.05)
+
+    def test_torso_drives_every_dimension(self):
+        s = body.solve("athletic", torso_mm=50)
+        r = body.ratios("athletic")
+        for k, v in s["dimensions"].items():
+            self.assertAlmostEqual(v["mm"], r[k] * 50, places=2, msg=k)
+            self.assertTrue(v["typical"])
+        self.assertEqual(s["dimensions"]["torso_length"]["source"], "reference")
+
+    def test_pinned_dimension_is_kept_and_rest_follow(self):
+        s = body.solve("average", height_mm=152, overrides={"thigh_length": 50})
+        d = s["dimensions"]
+        self.assertEqual((d["thigh_length"]["mm"], d["thigh_length"]["source"]), (50, "user"))
+        self.assertFalse(d["thigh_length"]["typical"])
+        self.assertAlmostEqual(s["derived"]["height_mm"], 152, delta=0.05)
+        self.assertLess(s["reference"]["torso_length_mm"], 43.78)
+        self.assertTrue(any("Thigh length" in w for w in s["warnings"]))
+
+    def test_torso_and_height_fit_the_legs(self):
+        s = body.solve("average", torso_mm=40, height_mm=152)
+        d = s["dimensions"]
+        self.assertEqual(s["reference"]["torso_length_mm"], 40)
+        self.assertAlmostEqual(s["derived"]["height_mm"], 152, delta=0.05)
+        self.assertEqual(d["shin_length"]["source"], "fitted")
+        self.assertAlmostEqual(d["head_height"]["mm"], 0.451 * 40, places=2)
+
+    def test_every_type_is_a_plausible_body(self):
+        for key in body.TYPES:
+            s = body.solve(key)
+            d = s["derived"]
+            self.assertAlmostEqual(d["height_mm"], 152, delta=0.05, msg=key)
+            self.assertTrue(5 < d["heads_tall"] < 9.5, key)
+            self.assertGreater(d["shoulder_to_hip"], 1.4, key)
+            self.assertEqual(len(s["joints"]), 15)
+            left = {j["bone"][:-2]: j for j in s["joints"] if j["bone"].endswith("_l")}
+            for j in s["joints"]:
+                if j["bone"].endswith("_r"):
+                    twin = left[j["bone"][:-2]]
+                    self.assertEqual((j["joint"], j["size_mm"]), (twin["joint"], twin["size_mm"]))
+                    self.assertAlmostEqual(j["position_mm"][0], -twin["position_mm"][0])
+
+    def test_printer_settings_reach_the_joints(self):
+        loose = body.solve(printer=dict(tolerance_mm=0.1, nozzle_mm=0.8))
+        tight = body.solve()
+        pick = lambda s: next(j for j in s["joints"] if j["bone"] == "calf_l")
+        self.assertAlmostEqual(pick(loose)["clearance_mm"], pick(tight)["clearance_mm"] + 0.1)
+        self.assertGreaterEqual(pick(loose)["wall_mm"], 1.6)
+        self.assertGreaterEqual(loose["manufacturing"]["min_wall_mm"], 2.4)
+
+    def test_bigger_figure_articulates_better(self):
+        small, big = body.solve(height_mm=90), body.solve(height_mm=300)
+        self.assertLess(
+            small["manufacturing"]["articulation_score"], big["manufacturing"]["articulation_score"]
+        )
+        self.assertEqual(big["manufacturing"]["scale_for_all_ok"], 1.0)
+
+    def test_bad_input_is_refused(self):
+        for kw in (
+            dict(body_type="giant"),
+            dict(torso_mm=-4),
+            dict(overrides={"tail_length": 9}),
+            dict(overrides={"thigh_length": 0}),
+            dict(printer=dict(material="STEEL")),
+            dict(height_mm=20, overrides={"thigh_length": 40}),
+        ):
+            with self.assertRaises(ValueError, msg=kw):
+                body.solve(**kw)
+
+
+class TestStudio(unittest.TestCase):
+    def test_endpoints(self):
+        import threading
+        import urllib.error
+        import urllib.request
+        import studio
+
+        server = studio.ThreadingHTTPServer(("127.0.0.1", 0), studio.Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        url = f"http://127.0.0.1:{server.server_address[1]}"
+
+        def post(payload):
+            req = urllib.request.Request(url + "/solve", json.dumps(payload).encode())
+            return json.load(urllib.request.urlopen(req))
+
+        self.assertIn(b"Body studio", urllib.request.urlopen(url + "/").read())
+        types = json.load(urllib.request.urlopen(url + "/types"))["types"]
+        self.assertEqual({t["key"] for t in types}, set(body.TYPES))
+        self.assertEqual(post(dict(body_type="heroic", torso_mm=44)), body.solve("heroic", 44))
+        for bad in (dict(body_type="giant"), dict(shell="ls")):
+            with self.assertRaises(urllib.error.HTTPError) as e:
+                post(bad)
+            self.assertEqual(e.exception.code, 400)
+
+
 def blender(script, *rest):
     subprocess.run(
         [BLENDER, "-b", "--factory-startup", "--python-exit-code", "1"]
@@ -203,6 +307,34 @@ class TestBlender(unittest.TestCase):
         knee = {j["bone"]: j for j in self.cut["joints"]}["calf_l"]
         self.assertGreaterEqual(min(knee["measured_swing_deg"]), 125)
         self.assertEqual(set(knee["stopped_by"]), {"thigh_l"})
+
+
+@unittest.skipUnless(Path(BLENDER).exists(), "Blender not found")
+class TestGeneratedBody(unittest.TestCase):
+    def test_spec_to_cut_parts(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        spec = body.solve("athletic", height_mm=152)
+        (root / "spec.json").write_text(json.dumps(spec))
+        blender("make_body.py", root / "spec.json", root / "body.blend")
+        blender("ingest.py", root / "body.blend", root / "run", "--height", "152")
+        rig = json.loads((root / "run/rig.json").read_text())
+        # The mesh comes out at the size the spec asked for.
+        self.assertAlmostEqual(rig["extent_mm"][2], 152, delta=0.01)
+        self.assertAlmostEqual(rig["mm_per_source_unit"], 1, delta=0.01)
+        cut = {j["bone"]: j["cut"] for j in rig["joints"]}
+        mm = {k: v["mm"] for k, v in spec["dimensions"].items()}
+        self.assertAlmostEqual(cut["upperarm_l"]["inscribed_mm"], mm["upper_arm_diameter"], delta=0.5)
+        self.assertAlmostEqual(cut["thigh_l"]["inscribed_mm"], mm["thigh_diameter"], delta=0.5)
+        (root / "run/plan.json").write_text(json.dumps(plan(rig)))
+        blender("cut.py", root / "body.blend", root / "run")
+        s = json.loads((root / "run/cut/cut.json").read_text())["summary"]
+        self.assertEqual(s["joints_built"], s["joints_planned"])
+        self.assertEqual(s["joints_meeting_design"], s["joints_built"])
+        self.assertEqual(s["parts"], s["parts_expected"])
+        self.assertEqual(s["open_parts"] + s["parts_with_loose_pieces"], [])
+        self.assertEqual(s["neutral_collisions"], 0)
 
 
 if __name__ == "__main__":

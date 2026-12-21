@@ -22,7 +22,6 @@ import bmesh
 import bpy
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
-from mathutils.kdtree import KDTree
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -63,10 +62,11 @@ FAMILY = {
 }
 
 scene = bpy.context.scene
-kd = KDTree(len(ch.points))
-for i, q in enumerate(ch.points):
-    kd.insert(q, i)
-kd.balance()
+# The original surface, with the segment each face belongs to.
+# Fanned into triangles so that a hit index maps straight to a label.
+triangles = [(f[0], f[i], f[i + 1]) for f in ch.faces for i in range(1, len(f) - 1)]
+surface = BVHTree.FromPolygons(ch.points.tolist(), triangles, all_triangles=True)
+face_label = [Counter(int(ch.labels[i]) for i in t).most_common(1)[0][0] for t in triangles]
 
 # One watertight solid at figure scale. Voxel remeshing unions overlapping
 # shells and closes small holes, at the cost of detail below the voxel size.
@@ -176,14 +176,32 @@ def join(parts):
     return parts[0]
 
 
-def owner(o):
-    """Segment that most of an island's surface came from."""
-    verts = o.data.vertices
-    votes = Counter(
-        int(ch.labels[kd.find(verts[i].co)[1]])
-        for i in range(0, len(verts), max(1, len(verts) // 300))
-    )
-    return ch.names[votes.most_common(1)[0][0]]
+def in_subtree(o, sub):
+    """True when most of an island's outer surface belongs to these segments.
+
+    Each face votes with its area for the segment of the nearest original
+    face. Faces made by a cut lie away from the original surface and do not
+    vote, so dense joint geometry cannot outweigh the limb it sits in.
+    """
+    polys = o.data.polygons
+    inside = outside = 0.0
+    for i in range(0, len(polys), max(1, len(polys) // 3000)):
+        hit = surface.find_nearest(polys[i].center, 2 * args.voxel)
+        if hit[2] is None:
+            continue
+        if ch.names[face_label[hit[2]]] in sub:
+            inside += polys[i].area
+        else:
+            outside += polys[i].area
+    return inside > outside
+
+
+def volume(o):
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    v = bm.calc_volume(signed=True)
+    bm.free()
+    return v
 
 
 def measure(o):
@@ -245,21 +263,47 @@ def adjacent(a, b):
     return pa == pb or pa == b or pb == a
 
 
-def room(joint, centre):
-    """Largest interface radius that keeps clear of neighbouring joints."""
-    limit = 1e9
+def twin(joint):
+    """The mirrored joint beside this one, such as the other hip, or None."""
+    for k in order:
+        if (
+            k != joint
+            and kind_of[k]
+            and ch.roles[k] == ch.roles[joint]
+            and ch.parent_segment(k) == ch.parent_segment(joint)
+        ):
+            return k
+    return None
+
+
+def room(joint, centre, ignore=None):
+    """Space around a joint: (radius free on all sides, depth free in the parent)."""
+    around = toward_parent = 1e9
     if rig_joints[joint]["cut"]["side"] == "child":
         # Hinge ears reach this far into the child's own bone.
-        limit = 0.8 * rig_joints[joint]["bone_length_mm"]
+        around = 0.8 * rig_joints[joint]["bone_length_mm"]
+    mine = ch.parent_segment(joint)
     for k in order:
-        if k == joint or not adjacent(joint, k):
+        if k == joint or k == ignore or not adjacent(joint, k):
             continue
+        below = k == mine  # this joint sits on k's child side
+        beside = ch.parent_segment(k) == mine
         if k in built:
-            limit = min(limit, (centre - built[k]["centre"]).length - built[k]["reach"] - 1)
+            other = built[k]
+            gap = (centre - other["centre"]).length - 0.25
+            free = gap - other["reach_child" if below else "reach_parent"]
+            if beside and ch.roles[k] == ch.roles[joint]:
+                free = min(free, 0.5 * gap - GAP)  # mirror pairs share evenly
         elif kind_of[k] and order.index(k) > order.index(joint):
+            # Share the space evenly with a neighbour that is still to be cut.
             other = Vector(rig_joints[k]["cut"]["centre_mm"])
-            limit = min(limit, 0.5 * (centre - other).length)
-    return limit
+            free = 0.5 * ((centre - other).length - 0.25) - GAP
+        else:
+            continue
+        around = min(around, free)
+        if below or beside:
+            toward_parent = min(toward_parent, free)
+    return around, toward_parent
 
 
 def hinge_axis(n):
@@ -284,38 +328,52 @@ for joint in order:
     radius = cut["overall_mm"] / 2
     size = row["size_mm"]
     mz = frame(c, n)
-    fallback = False
-    if kind != "swivel":
+    planned_kind = kind
+    attempts = [kind]
+    if kind != "swivel" and "twist" in lib.ROLES[ch.roles[joint]].needs:
+        attempts.append("swivel")  # a flat swivel needs no room along the limb
+    tool = None
+    for kind in attempts:
+        if kind == "swivel":
+            if kind != planned_kind:
+                size = max(d for d in (3, 4, 5) if d <= max(3, size))
+            # The peg may not reach into a neighbouring joint.
+            length = min(1.5 * size, room(joint, c)[1] - 0.9)
+            if length < 1.5:
+                continue
+            reach, design = (1.25, length + 0.4), 180.0
+            tool = cyl(mz, 1.25 * radius + 0.5, -GAP / 2, GAP / 2)
+            break
         want = min(row["swing_deg"], row["target_deg"] or row["swing_deg"])
         # The limbs meet a little early: allow for the seam and remesh growth.
         thick = radius + GAP + args.voxel / 2
         rho = max(1.06 * radius, thick / math.cos(math.radians(want) / 2))
-        rho = min(rho, room(joint, c))
-        if rho < 1.06 * radius and "twist" in lib.ROLES[ch.roles[joint]].needs:
-            # A flat swivel needs no room along the limb.
-            kind, size = "swivel", max(d for d in (3, 4, 5) if d <= max(3, size))
-            fallback = True
-        elif rho < 1.06 * radius:
-            entry.update(built="none", note="A neighbouring joint is too close")
-            kind_of[joint] = None
+        ignore, span = None, radius + 2
+        if kind == "hinge":
+            a = hinge_axis(n)
+            other = twin(joint)
+            if other:
+                # Two hinges on one pin line, like the hips, only need to stay
+                # out of each other along the pin.
+                d = Vector(rig_joints[other]["cut"]["centre_mm"]) - c
+                along = abs(d.dot(a))
+                ear = 0.5 * 0.34 * cut["inscribed_mm"] + GAP + WALL  # tongue, gap, one wall
+                if along > 0.9 * d.length and 0.5 * along - 0.1 >= ear:
+                    span, ignore = min(span, 0.5 * along - 0.1), other
+        rho = min(rho, room(joint, c, ignore)[0])
+        if rho < 1.06 * radius:
             continue
-        else:
-            reach = rho + GAP
-            design = math.degrees(2 * math.acos(min(1, thick / rho)))
-    if kind == "swivel":
-        reach, design = 1.5 * size + 0.4, 180.0
-        tool = cyl(mz, 1.25 * radius + 0.5, -GAP / 2, GAP / 2)
-    else:
+        reach = (rho + GAP, rho + GAP)
+        design = math.degrees(2 * math.acos(min(1, thick / rho)))
         far = rho + GAP + 1
         if kind == "ball":
             # Half a spherical shell on the parent side. The child keeps the dome.
             tool = boolean(ball(mz, rho + GAP), ball(mz, rho), "DIFFERENCE")
             boolean(tool, box(mz, (-far, -far, -far), (far, far, 0.013)), "INTERSECT")
         else:
-            a = hinge_axis(n)
             mh = frame(c, a, n)  # local Z is the pin, local X points to the child
             width = min(max(0.34 * cut["inscribed_mm"], 1.6), cut["inscribed_mm"] - 2 * (WALL + GAP))
-            half, span = width / 2, radius + 2
+            half = width / 2
 
             def tube(z0, z1, x0, x1):
                 t = boolean(
@@ -331,6 +389,11 @@ for joint in order:
                 boolean(tool, tube(z[0], z[1], -0.05, far), "UNION")
                 z = sorted((s * half, s * (half + GAP)))
                 boolean(tool, cyl(mh, rho + GAP / 2, z[0], z[1]), "UNION")
+        break
+    if tool is None:
+        entry.update(built="none", note="A neighbouring joint is too close")
+        kind_of[joint] = None
+        continue
 
     source = holder[ch.parent_segment(joint)]
     trial = source.copy()
@@ -339,7 +402,11 @@ for joint in order:
     boolean(trial, tool, "DIFFERENCE")
     sub = ch.subtree(joint)
     pieces = islands(trial)
-    child = [o for o in pieces if owner(o) in sub]
+    # Slivers shaved off by a cut are waste, not parts.
+    for o in [o for o in pieces if abs(volume(o)) < 0.5]:
+        pieces.remove(o)
+        bpy.data.objects.remove(o, do_unlink=True)
+    child = [o for o in pieces if in_subtree(o, sub)]
     parent = [o for o in pieces if o not in child]
     if not child or not parent:
         for o in pieces:
@@ -355,11 +422,10 @@ for joint in order:
     bpy.data.objects.remove(source, do_unlink=True)
 
     if kind == "swivel":
-        length = 1.5 * size
         boolean(child, cyl(mz, size / 2, -length, 1.0), "UNION")
         boolean(parent, cyl(mz, size / 2 + 0.1, -length - 0.4, 0.5), "DIFFERENCE")
         axes = [n]
-        entry.update(peg_mm=size, peg_length_mm=length)
+        entry.update(peg_mm=size, peg_length_mm=round(length, 2))
     elif kind == "ball":
         rb, rs = size / 2, size / 4
         stalk = boolean(cyl(mz, rs, -(rho + GAP + 1), 0.37 * rb), ball(mz, rb), "UNION")
@@ -381,7 +447,9 @@ for joint in order:
         boolean(parent, cyl(mh, (size + 0.05) / 2, -reach_z, reach_z, segments=32), "DIFFERENCE")
         axes = [a]
         entry.update(pin_mm=size, tongue_mm=round(width, 2))
-    built[joint] = dict(centre=c, reach=reach, axes=axes, design=design, kind=kind)
+    built[joint] = dict(
+        centre=c, reach_child=reach[0], reach_parent=reach[1], axes=axes, design=design, kind=kind
+    )
     entry.update(
         built=kind,
         centre_mm=[round(x, 3) for x in c],
@@ -389,11 +457,21 @@ for joint in order:
         design_swing_deg=round(design, 1),
         note=(
             f"{row['joint']} built as swivel: a neighbouring joint is too close"
-            if fallback
+            if kind != planned_kind
             else "" if row["joint"] == kind else f"{row['joint']} built as {kind}"
         ),
     )
     print(joint, kind, round(design, 1), flush=True)
+
+# Joint features can shave off slivers too. Drop them and say how much went.
+for o in list(part_name):
+    bits = islands(o)
+    keep = [x for x in bits if abs(volume(x)) >= 0.5]
+    for x in bits:
+        if x not in keep:
+            print("sliver", part_name[o], round(abs(volume(x)), 3), "mm3", flush=True)
+            bpy.data.objects.remove(x, do_unlink=True)
+    part_name[join(keep)] = part_name.pop(o)
 
 for o, name in part_name.items():
     o.name = o.data.name = name
