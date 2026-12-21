@@ -381,5 +381,56 @@ class TestHead(unittest.TestCase):
         self.assertTrue(any("below the neckline" in n for n in h["notes"]))
 
 
+@unittest.skipUnless(Path(BLENDER).exists(), "Blender not found")
+class TestHair(unittest.TestCase):
+    """Hair set aside as an add-on comes back as snap-on pieces."""
+
+    def test_unknown_addon_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            blender("make_test_rig.py", root / "rig.blend")
+            with self.assertRaises(subprocess.CalledProcessError) as e:
+                blender("ingest.py", root / "rig.blend", root / "run", "--addon", "Wig")
+            self.assertIn("No mesh or material is named", e.exception.stderr.decode())
+
+    def test_hair_over_an_open_scalp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        blender("make_test_rig.py", root / "rig.blend", "--hair", "--open-scalp")
+        blender("ingest.py", root / "rig.blend", root / "run", "--height", "152", "--addon", "Hair")
+        rig = json.loads((root / "run/rig.json").read_text())
+        self.assertEqual(rig["addons"], ["Hair"])
+        # The body is measured without the hair, and the hole under it shows.
+        body = next(m for m in rig["meshes"] if m["name"] == "Body")
+        self.assertGreater(body["open_or_nonmanifold_edges"], 0)
+        (root / "run/plan.json").write_text(json.dumps(plan(rig)))
+        blender("cut.py", root / "rig.blend", root / "run", "--skip", "head")
+        cut = json.loads((root / "run/cut/cut.json").read_text())["summary"]
+        self.assertEqual(cut["holes_closed_under_addons"], 1)
+        self.assertEqual(cut["open_parts"] + cut["parts_with_loose_pieces"], [])
+        self.assertEqual(cut["addons"]["Hair"]["open_or_nonmanifold_edges"], 0)
+        blender("head.py", root / "run")
+        head = json.loads((root / "run/head/head.json").read_text())
+        # A bald head again: both halves are the same height and nothing hangs below.
+        self.assertTrue(head["closed"] and head["single_piece"] and head["meets_design"])
+        self.assertAlmostEqual(head["parts"]["face"]["size_mm"][2], head["parts"]["head_back"]["size_mm"][2], delta=0.1)
+        self.assertEqual(head["notes"], [])
+        blender("hair.py", root / "run")
+        h = json.loads((root / "run/hair/hair.json").read_text())
+        self.assertTrue(h["closed"] and h["single_piece"] and h["all_slide_off"] and h["clear_of_body"])
+        # This head is a plain cylinder, so the hair lifts off the top in one piece.
+        self.assertEqual(h["way_chosen"], ["top"])
+        self.assertEqual(len(h["pieces"]), 1)
+        self.assertGreaterEqual(len(h["pieces"][0]["pegs"]), 1)
+        self.assertGreater(h["pieces"][0]["volume_mm3"], 0.9 * cut["addons"]["Hair"]["volume_mm3"])
+        for name in ["hair_1"] + h["head_parts_changed"]:
+            self.assertTrue((root / "run/hair/STL" / (name + ".stl")).exists())
+        # The ponytail meets the back when the head nods, and nowhere else.
+        self.assertEqual(h["swing_bare_deg"], head["measured_swing_deg"])
+        self.assertLess(min(h["swing_with_hair_deg"]["nod"]), min(h["swing_bare_deg"]["nod"]))
+        self.assertEqual(h["swing_with_hair_deg"]["tilt"], h["swing_bare_deg"]["tilt"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -46,13 +46,14 @@ out = folder / "cut"
 out.mkdir(exist_ok=False)
 (out / "STL").mkdir()
 
-ch = Character(args.source, rig_data["height_mm"], args.armature)
+ch = Character(args.source, rig_data["height_mm"], args.armature, rig_data.get("addons", []))
 if ch.source.name != rig_data["source"]:
     raise ValueError("rig.json was made from " + rig_data["source"])
 rig_joints = {j["bone"]: j for j in rig_data["joints"]}
 forward = Vector(rig_data["forward"])
 
 GAP = 0.2  # clearance between sliding surfaces, mm
+FIT = 0.2  # clearance between the body and a snap-on part
 WALL = 1.2
 FAMILY = {
     "ball": "ball",
@@ -72,14 +73,44 @@ face_label = [Counter(int(ch.labels[i]) for i in t).most_common(1)[0][0] for t i
 
 # One watertight solid at figure scale. Voxel remeshing unions overlapping
 # shells and closes small holes, at the cost of detail below the voxel size.
-mesh = bpy.data.meshes.new("body")
-mesh.from_pydata(ch.points.tolist(), [], ch.faces)
-mesh.update()
-body = bpy.data.objects.new("body", mesh)
-scene.collection.objects.link(body)
+def raw(name, faces):
+    """Object made from some faces of the character, without unused points."""
+    used = sorted({i for f in faces for i in f})
+    slot = {v: i for i, v in enumerate(used)}
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(ch.points[used].tolist(), [], [[slot[i] for i in f] for f in faces])
+    mesh.update()
+    o = bpy.data.objects.new(name, mesh)
+    scene.collection.objects.link(o)
+    return o
+
+
 for o in list(scene.objects):
-    if o is not body:
-        bpy.data.objects.remove(o, do_unlink=True)
+    bpy.data.objects.remove(o, do_unlink=True)
+body = raw("body", ch.faces)
+holes_filled = 0
+if ch.addons:
+    # Characters often have no skin under the hair or clothes. Close the holes
+    # an add-on covers, so the body is solid without it.
+    cover = BVHTree.FromPolygons(ch.points.tolist(), [f for v in ch.addon_faces.values() for f in v])
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    todo = {e for e in bm.edges if e.is_boundary}
+    while todo:
+        loop, stack = set(), [todo.pop()]
+        while stack:
+            e = stack.pop()
+            loop.add(e)
+            for v in e.verts:
+                for x in v.link_edges:
+                    if x in todo:
+                        todo.discard(x)
+                        stack.append(x)
+        if all(cover.find_nearest(v.co, 3.0)[0] is not None for e in loop for v in e.verts):
+            holes_filled += len(bmesh.ops.holes_fill(bm, edges=list(loop), sides=0)["faces"]) > 0
+    bm.to_mesh(body.data)
+    bm.free()
+shell = body.data.copy()  # the body surface before it is made solid
 
 
 def activate(o):
@@ -239,6 +270,36 @@ remesh.mode, remesh.voxel_size, remesh.adaptivity = "VOXEL", args.voxel, 0
 bpy.ops.object.modifier_apply(modifier=remesh.name)
 whole = measure(body)
 print("solid", whole, flush=True)
+
+# Each add-on is what it adds to the solid, held FIT clear of the body.
+addons = {}
+if ch.addons:
+    grown = body.copy()
+    grown.data = body.data.copy()
+    scene.collection.objects.link(grown)
+    for v in grown.data.vertices:
+        v.co = v.co + v.normal * FIT
+    for name in ch.addons:
+        skin = bpy.data.objects.new("skin", shell.copy())
+        scene.collection.objects.link(skin)
+        extra = join([skin, raw("extra", ch.addon_faces[name])])
+        activate(extra)
+        mod = extra.modifiers.new("solid", "REMESH")
+        mod.mode, mod.voxel_size, mod.adaptivity = "VOXEL", args.voxel, 0
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+        boolean(extra, grown, "DIFFERENCE", keep=True)
+        bits = islands(extra)
+        keep = [o for o in bits if abs(volume(o)) >= 0.5]
+        for o in bits:
+            if o not in keep:
+                bpy.data.objects.remove(o, do_unlink=True)
+        if not keep:
+            raise ValueError(f"The add-on {name} adds nothing outside the body")
+        extra = join(keep)
+        extra.name = extra.data.name = "addon_" + name
+        addons[name] = extra
+        print("addon", name, measure(extra), flush=True)
+    bpy.data.objects.remove(grown, do_unlink=True)
 
 
 def depth(joint):
@@ -545,6 +606,13 @@ for name, o in sorted(parts.items()):
     bpy.ops.wm.stl_export(
         filepath=str(out / "STL" / (name + ".stl")), export_selected_objects=True
     )
+addon_report = {}
+for name, o in addons.items():
+    addon_report[name] = measure(o)
+    activate(o)
+    bpy.ops.wm.stl_export(
+        filepath=str(out / "STL" / (o.name + "_raw.stl")), export_selected_objects=True
+    )
 bpy.ops.wm.save_as_mainfile(filepath=str(out / "figure.blend"), compress=True)
 
 made = [e for e in report if e["built"] != "none"]
@@ -563,6 +631,8 @@ summary = dict(
     volume_retained=round(
         sum(v["volume_mm3"] for v in part_report.values()) / whole["volume_mm3"], 4
     ),
+    addons=addon_report,
+    holes_closed_under_addons=holes_filled,
 )
 (out / "cut.json").write_text(
     json.dumps(dict(summary=summary, joints=report, parts=part_report), indent=2) + "\n"

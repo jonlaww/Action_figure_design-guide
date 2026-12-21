@@ -15,7 +15,9 @@ import roles  # noqa: E402
 
 
 class Character:
-    def __init__(self, source, height, armature=None):
+    def __init__(self, source, height, armature=None, addons=()):
+        """addons names mesh objects or materials to set aside from the body."""
+        self.addons = list(addons)
         source = Path(source).resolve()
         kind = source.suffix.lower()
         if kind == ".blend":
@@ -86,6 +88,7 @@ class Character:
 
     def _read(self, meshes):
         points, labels, edges, faces, self.mesh_report = [], [], [], [], []
+        self.addon_faces = {name: [] for name in self.addons}
         offset = 0
         for o in meshes:
             me = o.data
@@ -109,20 +112,36 @@ class Character:
                     lab[v.index] = self.index[self.segment_of[best]]
             ed = np.empty(len(me.edges) * 2, int)
             me.edges.foreach_get("vertices", ed)
+            ed = ed.reshape(-1, 2)
             loop_edges = np.empty(len(me.loops), int)
             me.loops.foreach_get("edge_index", loop_edges)
-            # An edge used by other than two faces marks an open or non-manifold mesh.
-            uses = np.bincount(loop_edges, minlength=len(me.edges))
             loop_verts = np.empty(len(me.loops), int)
             me.loops.foreach_get("vertex_index", loop_verts)
             start = np.empty(len(me.polygons), int)
             total = np.empty(len(me.polygons), int)
             me.polygons.foreach_get("loop_start", start)
             me.polygons.foreach_get("loop_total", total)
-            faces += [(loop_verts[s : s + t] + offset).tolist() for s, t in zip(start, total)]
+            # Which add-on each face belongs to, by object name or by material. -1 is the body.
+            which = np.full(len(me.polygons), -1)
+            if o.name in self.addons:
+                which[:] = self.addons.index(o.name)
+            else:
+                material = np.empty(len(me.polygons), int)
+                me.polygons.foreach_get("material_index", material)
+                for i, slot in enumerate(o.material_slots):
+                    if slot.material and slot.material.name in self.addons:
+                        which[material == i] = self.addons.index(slot.material.name)
+            for s, t, w in zip(start, total, which):
+                face = (loop_verts[s : s + t] + offset).tolist()
+                (faces if w < 0 else self.addon_faces[self.addons[w]]).append(face)
+            # An edge used by other than two faces marks an open or non-manifold mesh.
+            in_body = np.repeat(which, total) < 0
+            uses = np.bincount(loop_edges[in_body], minlength=len(me.edges))
+            if (which >= 0).any():
+                ed, uses = ed[uses > 0], uses[uses > 0]
             points.append(co)
             labels.append(lab)
-            edges.append(ed.reshape(-1, 2) + offset)
+            edges.append(ed + offset)
             offset += len(co)
             self.mesh_report.append(
                 dict(
@@ -132,6 +151,12 @@ class Character:
                     open_or_nonmanifold_edges=int((uses != 2).sum()),
                 )
             )
+        empty = [k for k, v in self.addon_faces.items() if not v]
+        if empty:
+            known = sorted({o.name for o in meshes} | {s.material.name for o in meshes for s in o.material_slots if s.material})
+            raise ValueError(f"No mesh or material is named {empty}. This character has: {known}")
+        if not faces:
+            raise ValueError("The add-ons leave no body")
         points = np.concatenate(points)
         lo, hi = points.min(0), points.max(0)
         if hi[2] - lo[2] <= 0:

@@ -104,11 +104,39 @@ Nothing about the head is assumed, so it works on whatever head your character h
 | Split | A plane across the direction the character faces, just in front of the ball. |
 | Pegs | Two 2 mm pegs, or 1.5 mm, as far apart as the head is thick enough to hold them. |
 | Clearance under the head | A shallow dish in the neck and a cone cleared from under the head, sized for `--swing`, 30° by default. |
-| Hair | Hair skinned to the head stays with the half it sits on. Hair hanging below the neckline goes with the head if it does not touch the body. |
+| Hair left on the body | Hair that was not set aside stays with the half of the head it sits on. Hair hanging below the neckline goes with the head if it does not touch the body. |
 
 `head.json` reports the tilt measured by sweeping the finished parts, the wall around the socket, the snap interference and anything that did not fit, such as a head with no room for pegs.
 
-Hair is not a separate snap-on piece yet: front hair prints with the face and back hair with the back of the head. Hair that rests on the shoulders is fused to the body by the remesh and stays there. The snap and peg fits are nominal and unprinted.
+The snap and peg fits are nominal and unprinted.
+
+## Snap on the hair
+
+Hair prints better as its own part: it can take another colour, and it can be swapped. Tell `ingest.py` which mesh object or material is the hair, then run the usual steps and `hair.py` last:
+
+~~~bash
+"$BLENDER_BIN" -b --factory-startup --python-exit-code 1 -P figure/make_test_rig.py -- private/hair_rig.blend --hair --open-scalp
+"$BLENDER_BIN" -b --factory-startup --python-exit-code 1 -P figure/ingest.py -- private/hair_rig.blend private/hairy --addon Hair
+python3 figure/plan.py private/hairy
+"$BLENDER_BIN" -b --factory-startup --python-exit-code 1 -P figure/cut.py -- private/hair_rig.blend private/hairy --skip head
+"$BLENDER_BIN" -b --factory-startup --python-exit-code 1 -P figure/head.py -- private/hairy
+"$BLENDER_BIN" -b --factory-startup --python-exit-code 1 -P figure/hair.py -- private/hairy
+~~~
+
+With `--addon`, the body is measured, cut and given its head without the hair. `cut.py` keeps the hair as whatever it adds outside the body, 0.2 mm clear of it, and closes any hole the hair covers, since many characters have no scalp under it. `hair.py` then writes `private/hairy/hair/` with one STL per hair piece, new STLs for the head parts that gained peg holes, `hair.blend` and `hair.json`.
+
+No hairstyle is assumed:
+
+| Decided from your mesh | How |
+|---|---|
+| How the hair comes off | Off the back, the top or the front in one piece, or as a front and a back split where the face splits. The step takes the way that hooks behind the head least. A second piece is used only when it frees at least 2% more of the hair. |
+| Undercuts | Hair that would still catch is trimmed until the piece slides off, and the volume removed is reported. |
+| Pegs | One or two pegs along the pull direction, 2 mm or 1.5 mm, where the head has 0.7 mm of wall around the hole and hair above it. A peg may bridge up to 2.5 mm where the hair floats off the scalp. |
+| Loose strands | A strand under a tenth of the hair that has no room for a peg is thickened into the head part it touches. Loose hair that touches nothing is left off. |
+
+`hair.json` reports, for each piece, whether it slides off, its thin spots, its pegs and whether it clears the body, and for the head the tilt and turn measured with and without the hair. Long rigid hair that rests on the back or shoulders will hold the head still, and the report says so.
+
+The same `--addon` option sets any mesh or material aside from the body, so `cut.py` will also keep a coat or a bag apart. Only hair has a fitting step so far. Clothing that crosses a joint needs its own.
 
 ## The joint library
 
@@ -124,4 +152,4 @@ Only three joint geometries are cut. A double ball link is built as a ball, and 
 
 Remeshing loses detail smaller than `--voxel`, 0.4 mm by default, and removes internal cavities. The sweep moves one joint at a time and ignores pins, friction and flex. A measured angle shows the shapes clear each other. It says nothing about holding a pose, snapping together without cracking, or printing without supports.
 
-Envelope sizes, swing angles, clearances and strain limits are nominal design values. No joint here has been qualified by a print. Tested with Blender 5.3.1 on a synthetic cylinder character whose diameters are known (ingest from `.blend`, `.fbx` and `.glb`, cutting from `.blend`) and on the nine generated body types at 152 mm, each of which cut into 14 closed parts with all 13 planned joints built. On those bodies the shoulders and hips come out as single hinges and the neck, head and waist mostly as swivels, for the reasons above. The head step was run on five heads: the cylinder character with and without a separate hair mesh, and three generated bodies. All gave closed single-piece parts and at least 25° of tilt. No real game character has been run yet. The generated bodies are smooth lofted mannequins with no face, fingers or surface detail. Cutting needs the Manifold boolean solver in Blender 4.5 or later. The older exact solver left open parts in testing.
+Envelope sizes, swing angles, clearances and strain limits are nominal design values. No joint here has been qualified by a print. Tested with Blender 5.3.1 on a synthetic cylinder character whose diameters are known (ingest from `.blend`, `.fbx` and `.glb`, cutting from `.blend`) and on the nine generated body types at 152 mm, each of which cut into 14 closed parts with all 13 planned joints built. On those bodies the shoulders and hips come out as single hinges and the neck, head and waist mostly as swivels, for the reasons above. The head step was run on five heads: the cylinder character with and without a separate hair mesh, and three generated bodies. All gave closed single-piece parts and at least 25° of tilt. The hair step was run on six: the cylinder character with an open scalp, and generated bodies with a bob, long hair and a ponytail made from simple shapes. All gave closed pieces that slide off, with at least one peg each. The hair is cut from the voxel solid, so strands thinner than about 0.8 mm come out fragile or are lost, and hair made of flat cards has no thickness to print. No real game character has been run yet. The generated bodies are smooth lofted mannequins with no face, fingers or surface detail. Cutting needs the Manifold boolean solver in Blender 4.5 or later. The older exact solver left open parts in testing.

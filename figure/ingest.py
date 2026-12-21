@@ -24,13 +24,15 @@ p.add_argument("source", type=Path)
 p.add_argument("output", type=Path)
 p.add_argument("--height", type=float, default=152.0, help="Figure height in mm")
 p.add_argument("--armature", help="Armature object name when the file has several")
+p.add_argument("--addon", action="append", default=[], metavar="NAME",
+               help="Mesh object or material to set aside as a snap-on part, such as the hair")
 p.add_argument("--inset", type=float, default=0.12, help="Cut position along bone")
 args = p.parse_args(sys.argv[sys.argv.index("--") + 1 :])
 if not 20 <= args.height <= 2000 or not 0 <= args.inset <= 0.5:
     p.error("Use a height of 20 to 2000 mm and an inset of 0 to 0.5")
 out = args.output.resolve()
 out.mkdir(parents=True, exist_ok=False)
-ch = Character(args.source, args.height, args.armature)
+ch = Character(args.source, args.height, args.armature, args.addon)
 rig = ch.rig
 
 
@@ -82,6 +84,7 @@ report = dict(
     armature=rig.name,
     height_mm=args.height,
     inset=args.inset,
+    addons=args.addon,
     mm_per_source_unit=round(float(ch.scale), 6),
     extent_mm=[round(float(x), 3) for x in ch.extent],
     forward=[round(float(x), 5) for x in ch.forward()],

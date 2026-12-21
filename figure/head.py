@@ -59,7 +59,7 @@ notes = []
 
 bpy.ops.wm.open_mainfile(filepath=str(folder / "cut" / "figure.blend"))
 scene = bpy.context.scene
-parts = {o.name: o for o in scene.objects if o.type == "MESH"}
+parts = {o.name: o for o in scene.objects if o.type == "MESH" and not o.name.startswith("addon_")}
 if args.bone in parts:
     raise ValueError(
         f"cut.py already built a joint at {args.bone}. Run it again with --skip {args.bone}"

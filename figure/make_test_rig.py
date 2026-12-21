@@ -5,6 +5,8 @@
 Unreal-style bone names, metres, T-pose, 1.8 m tall. Each cylinder is weighted
 fully to one bone, so every section diameter is known in advance. Add --hair
 for a separate, lopsided hair mesh on the head: a cap, a fringe and a ponytail.
+Add --open-scalp to leave the top of the head open under the hair, as many
+game characters are.
 """
 
 from pathlib import Path
@@ -77,6 +79,17 @@ body.name = "Body"
 bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 body.parent = rig
 body.modifiers.new("Armature", "ARMATURE").object = rig
+if "--open-scalp" in argv:
+    top = [f.index for f in body.data.polygons if all(body.data.vertices[i].co.z > 1.799 for i in f.vertices)]
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_mode(type="FACE")
+    bpy.ops.mesh.select_all(action="DESELECT")
+    bpy.ops.object.mode_set(mode="OBJECT")
+    for i in top:
+        body.data.polygons[i].select = True
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.delete(type="ONLY_FACE")
+    bpy.ops.object.mode_set(mode="OBJECT")
 if "--hair" in argv:
     bits = []
     for kind, loc, scale in (
