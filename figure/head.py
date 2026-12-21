@@ -22,7 +22,6 @@ import math
 from pathlib import Path
 import sys
 
-import bmesh
 import bpy
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
@@ -30,6 +29,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import joints as lib  # noqa: E402
+from meshkit import activate, ball, boolean, copy, cyl, drop_slivers, frame, half, inside, islands, measure, room, tree  # noqa: E402
 
 p = argparse.ArgumentParser(description=__doc__)
 p.add_argument("folder", type=Path, help="Folder holding rig.json and cut/")
@@ -54,7 +54,6 @@ GAP = 0.2  # between the underside of the head and the neck
 WALL = 1.2  # least material left around the socket
 PEG_WALL = 0.8  # least material around a peg
 SNAP = 0.35  # the socket wraps this fraction of the ball radius past its middle
-BIG = 1000.0
 notes = []
 
 bpy.ops.wm.open_mainfile(filepath=str(folder / "cut" / "figure.blend"))
@@ -64,166 +63,6 @@ if args.bone in parts:
     raise ValueError(
         f"cut.py already built a joint at {args.bone}. Run it again with --skip {args.bone}"
     )
-
-
-def activate(o):
-    bpy.ops.object.select_all(action="DESELECT")
-    o.select_set(True)
-    bpy.context.view_layer.objects.active = o
-
-
-def boolean(o, cutter, op, keep=False):
-    activate(o)
-    mod = o.modifiers.new("cut", "BOOLEAN")
-    mod.operation, mod.object = op, cutter
-    try:
-        mod.solver = "MANIFOLD"
-    except TypeError:
-        mod.solver = "EXACT"
-    bpy.ops.object.modifier_apply(modifier=mod.name)
-    if not keep:
-        bpy.data.objects.remove(cutter, do_unlink=True)
-    return o
-
-
-def solid(build, matrix):
-    bm = bmesh.new()
-    build(bm)
-    bm.transform(matrix)
-    me = bpy.data.meshes.new("tool")
-    bm.to_mesh(me)
-    bm.free()
-    o = bpy.data.objects.new("tool", me)
-    scene.collection.objects.link(o)
-    return o
-
-
-def cyl(m, radius, z0, z1, top=None, segments=64):
-    """Cylinder or frustum along local Z. radius at z0, top radius at z1."""
-    return solid(
-        lambda bm: bmesh.ops.create_cone(
-            bm, cap_ends=True, segments=segments, radius1=radius,
-            radius2=radius if top is None else top, depth=z1 - z0,
-        ),
-        m @ Matrix.Translation((0, 0, (z0 + z1) / 2)),
-    )
-
-
-def ball(m, radius):
-    return solid(
-        lambda bm: bmesh.ops.create_uvsphere(bm, u_segments=64, v_segments=32, radius=radius), m
-    )
-
-
-def half(m):
-    """Everything on the +Z side of a frame."""
-    return solid(
-        lambda bm: bmesh.ops.create_cube(bm, size=1),
-        m @ Matrix.Translation((0, 0, BIG / 2)) @ Matrix.Diagonal((BIG, BIG, BIG, 1)),
-    )
-
-
-def frame(origin, z, x=None):
-    z = Vector(z).normalized()
-    x = z.orthogonal() if x is None else Vector(x)
-    x = (x - z * z.dot(x)).normalized()
-    m = Matrix((x, z.cross(x), z)).transposed().to_4x4()
-    m.translation = origin
-    return m
-
-
-def islands(o):
-    """Split an object into its loose pieces, largest first."""
-    before = set(scene.objects)
-    activate(o)
-    bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.mesh.separate(type="LOOSE")
-    bpy.ops.object.mode_set(mode="OBJECT")
-    bits = [o] + [x for x in scene.objects if x not in before]
-    return sorted(bits, key=lambda x: -len(x.data.vertices))
-
-
-def copy(o, name):
-    c = o.copy()
-    c.data = o.data.copy()
-    c.name = c.data.name = name
-    scene.collection.objects.link(c)
-    return c
-
-
-def tree(o):
-    me = o.data
-    return BVHTree.FromPolygons([v.co for v in me.vertices], [tuple(f.vertices) for f in me.polygons])
-
-
-def inside(bvh, q):
-    """Ray parity test. True when q is inside the closed surface."""
-    q, d, n = Vector(q), Vector((0.5377, 0.2691, 0.7990)), 0
-    while True:
-        hit = bvh.ray_cast(q, d)
-        if hit[0] is None:
-            return n % 2 == 1
-        n += 1
-        q = hit[0] + d * 1e-4
-
-
-def room(bvh, q):
-    """Distance from q to the surface, or 0 when q is outside."""
-    return bvh.find_nearest(q)[3] if inside(bvh, q) else 0.0
-
-
-def drop_slivers(o):
-    """Remove shavings under 0.5 mm3 and return the volume removed."""
-    bm = bmesh.new()
-    bm.from_mesh(o.data)
-    seen, lost, groups = set(), 0.0, []
-    for v in bm.verts:
-        if v in seen:
-            continue
-        group, stack = set(), [v]
-        while stack:
-            x = stack.pop()
-            if x not in group:
-                group.add(x)
-                stack.extend(e.other_vert(x) for e in x.link_edges)
-        seen |= group
-        groups.append(group)
-    if len(groups) > 1:
-        for group in groups:
-            faces = {f for v in group for f in v.link_faces}
-            vol = abs(sum(f.calc_center_median().dot(f.normal) * f.calc_area() for f in faces) / 3)
-            if vol < 0.5:
-                lost += vol
-                bmesh.ops.delete(bm, geom=list(group), context="VERTS")
-        bm.to_mesh(o.data)
-    bm.free()
-    return lost
-
-
-def measure(o):
-    bm = bmesh.new()
-    bm.from_mesh(o.data)
-    seen, loose = set(), 0
-    for v in bm.verts:
-        if v in seen:
-            continue
-        loose += 1
-        stack = [v]
-        while stack:
-            x = stack.pop()
-            if x not in seen:
-                seen.add(x)
-                stack.extend(e.other_vert(x) for e in x.link_edges)
-    co = [v.co for v in bm.verts]
-    result = dict(
-        volume_mm3=round(bm.calc_volume(signed=True), 2),
-        open_or_nonmanifold_edges=sum(not e.is_manifold for e in bm.edges),
-        loose_parts=loose,
-        size_mm=[round(max(c[i] for c in co) - min(c[i] for c in co), 2) for i in range(3)],
-    )
-    bm.free()
-    return result
 
 
 # Where the head starts, which way is up the neck and which way the face looks.

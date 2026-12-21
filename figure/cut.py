@@ -27,18 +27,26 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from character import Character  # noqa: E402
 import joints as lib  # noqa: E402
+from meshkit import (  # noqa: E402
+    activate, ball, boolean, box, copy, cyl, discard, frame, grow, islands, join, measure, open_edges, union_shells, volume,
+)
 
 p = argparse.ArgumentParser(description=__doc__)
 p.add_argument("source", type=Path)
 p.add_argument("folder", type=Path, help="Folder holding rig.json and plan.json")
-p.add_argument("--voxel", type=float, default=0.4, help="Remesh size in mm")
+p.add_argument("--voxel", type=float, default=0.4, help="Remesh size in mm, when a remesh is needed")
+p.add_argument("--surface", choices=("auto", "exact", "voxel"), default="auto",
+               help="exact keeps the source surface and needs closed shells. voxel rebuilds it. "
+                    "auto takes exact when it can")
 p.add_argument("--step", type=float, default=5.0, help="Sweep step in degrees")
 p.add_argument("--armature")
+p.add_argument("--sheet", type=float, default=1.0,
+               help="Thickness in mm given to an add-on modelled as a sheet with no inside")
 p.add_argument("--skip", action="append", default=[], metavar="BONE",
                help="Leave this joint uncut, for example --skip head before head.py")
 args = p.parse_args(sys.argv[sys.argv.index("--") + 1 :])
-if not 0.1 <= args.voxel <= 2 or not 1 <= args.step <= 30:
-    p.error("Use a voxel of 0.1 to 2 mm and a step of 1 to 30 degrees")
+if not 0.1 <= args.voxel <= 2 or not 1 <= args.step <= 30 or not 0.4 <= args.sheet <= 5:
+    p.error("Use a voxel of 0.1 to 2 mm, a step of 1 to 30 degrees and a sheet of 0.4 to 5 mm")
 folder = args.folder.resolve()
 rig_data = json.loads((folder / "rig.json").read_text())
 plan = {r["bone"]: r for r in json.loads((folder / "plan.json").read_text())["joints"]}
@@ -71,8 +79,6 @@ triangles = [(f[0], f[i], f[i + 1]) for f in ch.faces for i in range(1, len(f) -
 surface = BVHTree.FromPolygons(ch.points.tolist(), triangles, all_triangles=True)
 face_label = [Counter(int(ch.labels[i]) for i in t).most_common(1)[0][0] for t in triangles]
 
-# One watertight solid at figure scale. Voxel remeshing unions overlapping
-# shells and closes small holes, at the cost of detail below the voxel size.
 def raw(name, faces):
     """Object made from some faces of the character, without unused points."""
     used = sorted({i for f in faces for i in f})
@@ -113,104 +119,8 @@ if ch.addons:
 shell = body.data.copy()  # the body surface before it is made solid
 
 
-def activate(o):
-    bpy.ops.object.select_all(action="DESELECT")
-    o.select_set(True)
-    bpy.context.view_layer.objects.active = o
-
-
-def boolean(o, cutter, op, keep=False):
-    activate(o)
-    mod = o.modifiers.new("cut", "BOOLEAN")
-    mod.operation, mod.object = op, cutter
-    try:
-        # Guarantees closed output for closed input. Blender 4.5 and later.
-        mod.solver = "MANIFOLD"
-    except TypeError:
-        mod.solver = "EXACT"
-    bpy.ops.object.modifier_apply(modifier=mod.name)
-    if not keep:
-        bpy.data.objects.remove(cutter, do_unlink=True)
-    return o
-
-
-def solid(build, matrix):
-    bm = bmesh.new()
-    build(bm)
-    bm.transform(matrix)
-    me = bpy.data.meshes.new("tool")
-    bm.to_mesh(me)
-    bm.free()
-    o = bpy.data.objects.new("tool", me)
-    scene.collection.objects.link(o)
-    return o
-
-
-def cyl(m, radius, z0, z1, top=None, segments=64):
-    """Cylinder or frustum along local Z. radius at z0, top radius at z1."""
-    return solid(
-        lambda bm: bmesh.ops.create_cone(
-            bm,
-            cap_ends=True,
-            segments=segments,
-            radius1=radius,
-            radius2=radius if top is None else top,
-            depth=z1 - z0,
-        ),
-        m @ Matrix.Translation((0, 0, (z0 + z1) / 2)),
-    )
-
-
-def ball(m, radius):
-    return solid(
-        lambda bm: bmesh.ops.create_uvsphere(
-            bm, u_segments=64, v_segments=32, radius=radius
-        ),
-        m,
-    )
-
-
-def box(m, lo, hi):
-    lo, hi = Vector(lo), Vector(hi)
-    size = hi - lo
-    return solid(
-        lambda bm: bmesh.ops.create_cube(bm, size=1),
-        m @ Matrix.Translation((lo + hi) / 2) @ Matrix.Diagonal((*size, 1)),
-    )
-
-
-def frame(origin, z, x=None):
-    z = Vector(z).normalized()
-    x = z.orthogonal() if x is None else Vector(x)
-    x = (x - z * z.dot(x)).normalized()
-    m = Matrix((x, z.cross(x), z)).transposed().to_4x4()
-    m.translation = origin
-    return m
-
-
-def islands(o):
-    """Split an object into its loose parts and return them all."""
-    before = set(scene.objects)
-    activate(o)
-    bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.mesh.separate(type="LOOSE")
-    bpy.ops.object.mode_set(mode="OBJECT")
-    return [o] + [x for x in scene.objects if x not in before]
-
-
-def join(parts):
-    if len(parts) > 1:
-        bpy.ops.object.select_all(action="DESELECT")
-        for o in parts:
-            o.select_set(True)
-        bpy.context.view_layer.objects.active = parts[0]
-        bpy.ops.object.join()
-    return parts[0]
-
-
-def in_subtree(o, sub):
-    """True when most of an island's outer surface belongs to these segments.
+def surface_of(o, sub):
+    """Outer surface of a piece in mm2: (in these segments, in the others).
 
     Each face votes with its area for the segment of the nearest original
     face. Faces made by a cut lie away from the original surface and do not
@@ -218,75 +128,89 @@ def in_subtree(o, sub):
     """
     polys = o.data.polygons
     inside = outside = 0.0
-    for i in range(0, len(polys), max(1, len(polys) // 3000)):
+    step = max(1, len(polys) // 3000)
+    for i in range(0, len(polys), step):
         hit = surface.find_nearest(polys[i].center, 2 * args.voxel)
         if hit[2] is None:
             continue
         if ch.names[face_label[hit[2]]] in sub:
-            inside += polys[i].area
+            inside += step * polys[i].area
         else:
-            outside += polys[i].area
-    return inside > outside
+            outside += step * polys[i].area
+    return inside, outside
 
 
-def volume(o):
-    bm = bmesh.new()
-    bm.from_mesh(o.data)
-    v = bm.calc_volume(signed=True)
-    bm.free()
-    return v
+def solidify(o, what):
+    """One watertight solid from whatever the character is made of.
+
+    Closed shells are joined as they are, so the printed surface is the source
+    surface. Anything else is rebuilt from voxels, which closes small holes at
+    the cost of detail, and then drawn back onto the source where it is near.
+    """
+    if args.surface != "voxel":
+        found = union_shells(o)
+        if found:
+            discard(o)
+            how[what] = "exact"
+            return found
+        if args.surface == "exact":
+            raise ValueError(f"The {what} is not made of closed shells that overlap, so --surface exact cannot be used")
+    how[what] = "voxel"
+    source = BVHTree.FromPolygons([v.co for v in o.data.vertices], [tuple(f.vertices) for f in o.data.polygons])
+    activate(o)
+    mod = o.modifiers.new("solid", "REMESH")
+    mod.mode, mod.voxel_size, mod.adaptivity = "VOXEL", args.voxel, 0
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    normals = [v.normal.copy() for v in o.data.vertices]
+    for v, n in zip(o.data.vertices, normals):
+        at, facing, _, _ = source.find_nearest(v.co, args.voxel)
+        if at is not None and abs(facing.dot(n)) > 0.7:
+            v.co = at
+    o.data.update()
+    return o
 
 
-def measure(o):
-    bm = bmesh.new()
-    bm.from_mesh(o.data)
-    seen, loose = set(), 0
-    for v in bm.verts:
-        if v.index in seen:
-            continue
-        loose += 1
-        stack = [v]
-        seen.add(v.index)
-        while stack:
-            here = stack.pop()
-            for e in here.link_edges:
-                u = e.other_vert(here)
-                if u.index not in seen:
-                    seen.add(u.index)
-                    stack.append(u)
-    result = dict(
-        volume_mm3=round(bm.calc_volume(signed=True), 2),
-        open_or_nonmanifold_edges=sum(not e.is_manifold for e in bm.edges),
-        loose_parts=loose,
-        triangles=sum(len(f.verts) - 2 for f in bm.faces),
-    )
-    bm.free()
-    return result
+def deviation(o):
+    """How far the source surface lies from the solid made of it, in mm."""
+    solid = BVHTree.FromPolygons([v.co for v in o.data.vertices], [tuple(f.vertices) for f in o.data.polygons])
+    found = []
+    for i in range(0, len(shell.polygons), max(1, len(shell.polygons) // 20000)):
+        q = shell.polygons[i].center
+        at, facing, _, away = solid.find_nearest(q)
+        # Shells buried inside others are not surface.
+        if away < 1.0 or (q - at).dot(facing) > 0:
+            found.append(away)
+    return dict(zip(("typical", "p95", "worst"), (round(float(x), 4) for x in np.percentile(found, (50, 95, 100)))))
 
 
-activate(body)
-remesh = body.modifiers.new("solid", "REMESH")
-remesh.mode, remesh.voxel_size, remesh.adaptivity = "VOXEL", args.voxel, 0
-bpy.ops.object.modifier_apply(modifier=remesh.name)
+how = {}
+body = solidify(body, "body")
+off_source = deviation(body)
+print("surface", how["body"], off_source, flush=True)
 whole = measure(body)
 print("solid", whole, flush=True)
 
 # Each add-on is what it adds to the solid, held FIT clear of the body.
-addons = {}
+addons, thickened = {}, []
 if ch.addons:
     grown = body.copy()
     grown.data = body.data.copy()
     scene.collection.objects.link(grown)
-    for v in grown.data.vertices:
-        v.co = v.co + v.normal * FIT
+    grow(grown, FIT)
     for name in ch.addons:
         skin = bpy.data.objects.new("skin", shell.copy())
         scene.collection.objects.link(skin)
-        extra = join([skin, raw("extra", ch.addon_faces[name])])
-        activate(extra)
-        mod = extra.modifiers.new("solid", "REMESH")
-        mod.mode, mod.voxel_size, mod.adaptivity = "VOXEL", args.voxel, 0
-        bpy.ops.object.modifier_apply(modifier=mod.name)
+        sheet = raw("extra", ch.addon_faces[name])
+        if open_edges(sheet):
+            # Clothing is usually a surface with nothing behind it. Thicken it
+            # towards the body so there is something to print.
+            activate(sheet)
+            mod = sheet.modifiers.new("thick", "SOLIDIFY")
+            mod.thickness, mod.offset = args.sheet, -1
+            bpy.ops.object.modifier_apply(modifier=mod.name)
+            thickened.append(name)
+        extra = join([skin, sheet])
+        extra = solidify(extra, name)
         boolean(extra, grown, "DIFFERENCE", keep=True)
         bits = islands(extra)
         keep = [o for o in bits if abs(volume(o)) >= 0.5]
@@ -319,6 +243,7 @@ kind_of = {
 }
 holder = {name: body for name in ch.names}  # segment -> object that contains it
 built = {}  # joint -> dict(centre, reach, ...)
+body.name = body.data.name = "body"
 part_name = {body: "body"}
 report = []
 
@@ -380,6 +305,30 @@ def hinge_axis(n):
     return a.normalized()
 
 
+def split(source, tool, sub):
+    """Cut a copy of source. Returns the pieces of the child side and of the parent side.
+
+    Both are empty when the cut did not free the limb: the parent may not keep
+    much of the limb's surface.
+    """
+    trial = copy(source, source.name)
+    boolean(trial, tool, "DIFFERENCE")
+    sides, limb = ([], []), [0.0, 0.0]
+    for o in islands(trial):
+        if abs(volume(o)) < 0.5:
+            discard(o)  # slivers shaved off by a cut are waste, not parts
+        else:
+            mine, other = surface_of(o, sub)
+            side = 0 if mine > other else 1
+            sides[side].append(o)
+            limb[side] += mine
+    if not sides[0] or not sides[1] or limb[1] > 0.3 * sum(limb):
+        for o in sides[0] + sides[1]:
+            discard(o)
+        return [], []
+    return sides
+
+
 for joint in order:
     row = plan.get(joint, {})
     kind = kind_of[joint]
@@ -397,11 +346,19 @@ for joint in order:
     size = row["size_mm"]
     mz = frame(c, n)
     planned_kind = kind
-    attempts = [kind]
+    attempts = [(kind, None, ())]
+    if kind == "hinge":
+        # The parent normally holds the tongue between two ears. On a sloping
+        # shoulder that cuts the outer ear free, so try leaving it on the limb
+        # with one ear on the body, then the pin turned a quarter, front to back.
+        usual = hinge_axis(n)
+        attempts = [(kind, usual, (1, -1)), (kind, usual, (1,)), (kind, usual, (-1,)),
+                    (kind, n.cross(usual).normalized(), (1, -1))]
     if kind != "swivel" and "twist" in lib.ROLES[ch.roles[joint]].needs:
-        attempts.append("swivel")  # a flat swivel needs no room along the limb
-    tool = None
-    for kind in attempts:
+        attempts.append(("swivel", None, ()))  # a flat swivel needs no room along the limb
+    source, sub = holder[ch.parent_segment(joint)], ch.subtree(joint)
+    best, roomy, roomy_hinge = None, False, False
+    for kind, a, ears in attempts:
         if kind == "swivel":
             if kind != planned_kind:
                 size = max(d for d in (3, 4, 5) if d <= max(3, size))
@@ -411,77 +368,83 @@ for joint in order:
                 continue
             reach, design = (1.25, length + 0.4), 180.0
             tool = cyl(mz, 1.25 * radius + 0.5, -GAP / 2, GAP / 2)
-            break
-        want = min(row["swing_deg"], row["target_deg"] or row["swing_deg"])
-        # The limbs meet a little early: allow for the seam and remesh growth.
-        thick = radius + GAP + args.voxel / 2
-        rho = max(1.06 * radius, thick / math.cos(math.radians(want) / 2))
-        ignore, span = None, radius + 2
-        if kind == "hinge":
-            a = hinge_axis(n)
-            other = twin(joint)
-            if other:
-                # Two hinges on one pin line, like the hips, only need to stay
-                # out of each other along the pin.
-                d = Vector(rig_joints[other]["cut"]["centre_mm"]) - c
-                along = abs(d.dot(a))
-                ear = 0.5 * 0.34 * cut["inscribed_mm"] + GAP + WALL  # tongue, gap, one wall
-                if along > 0.9 * d.length and 0.5 * along - 0.1 >= ear:
-                    span, ignore = min(span, 0.5 * along - 0.1), other
-        rho = min(rho, room(joint, c, ignore)[0])
-        if rho < 1.06 * radius:
-            continue
-        reach = (rho + GAP, rho + GAP)
-        design = math.degrees(2 * math.acos(min(1, thick / rho)))
-        far = rho + GAP + 1
-        if kind == "ball":
-            # Half a spherical shell on the parent side. The child keeps the dome.
-            tool = boolean(ball(mz, rho + GAP), ball(mz, rho), "DIFFERENCE")
-            boolean(tool, box(mz, (-far, -far, -far), (far, far, 0.013)), "INTERSECT")
+            mh = width = span = rho = None
         else:
-            mh = frame(c, a, n)  # local Z is the pin, local X points to the child
-            width = min(max(0.34 * cut["inscribed_mm"], 1.6), cut["inscribed_mm"] - 2 * (WALL + GAP))
-            half = width / 2
+            want = min(row["swing_deg"], row["target_deg"] or row["swing_deg"])
+            # The limbs meet a little early: allow for the seam and remesh growth.
+            thick = radius + GAP + (args.voxel / 2 if how["body"] == "voxel" else 0.05)
+            rho = max(1.06 * radius, thick / math.cos(math.radians(want) / 2))
+            ignore, span = None, radius + 2
+            if kind == "hinge":
+                other = twin(joint)
+                if other:
+                    # Two hinges on one pin line, like the hips, only need to stay
+                    # out of each other along the pin.
+                    d = Vector(rig_joints[other]["cut"]["centre_mm"]) - c
+                    along = abs(d.dot(a))
+                    ear = 0.5 * 0.34 * cut["inscribed_mm"] + GAP + WALL  # tongue, gap, one wall
+                    if along > 0.9 * d.length and 0.5 * along - 0.1 >= ear:
+                        span, ignore = min(span, 0.5 * along - 0.1), other
+            rho = min(rho, room(joint, c, ignore)[0])
+            if rho < 1.06 * radius:
+                continue
+            reach = (rho + GAP, rho + GAP)
+            design = math.degrees(2 * math.acos(min(1, thick / rho)))
+            far = rho + GAP + 1
+            if kind == "ball":
+                # Half a spherical shell on the parent side. The child keeps the dome.
+                tool = boolean(ball(mz, rho + GAP), ball(mz, rho), "DIFFERENCE")
+                boolean(tool, box(mz, (-far, -far, -far), (far, far, 0.013)), "INTERSECT")
+            else:
+                mh = frame(c, a, n)  # local Z is the pin, local X points to the child
+                width = min(max(0.34 * cut["inscribed_mm"], 1.6), cut["inscribed_mm"] - 2 * (WALL + GAP))
+                half = width / 2
 
-            def tube(z0, z1, x0, x1):
-                t = boolean(
-                    cyl(mh, rho + GAP, z0, z1), cyl(mh, rho, z0 - 1, z1 + 1), "DIFFERENCE"
+                def tube(z0, z1, x0, x1):
+                    t = boolean(
+                        cyl(mh, rho + GAP, z0, z1), cyl(mh, rho, z0 - 1, z1 + 1), "DIFFERENCE"
+                    )
+                    return boolean(t, box(mh, (x0, -far, z0 - 2), (x1, far, z1 + 2)), "INTERSECT")
+
+                # Tongue for the child inside the slab, ears for the parent outside it,
+                # thin walls between them. Overlaps avoid coincident faces.
+                tool = tube(
+                    -half - 0.6 * GAP if -1 in ears else -span, half + 0.6 * GAP if 1 in ears else span, -far, 0.05
                 )
-                return boolean(t, box(mh, (x0, -far, z0 - 2), (x1, far, z1 + 2)), "INTERSECT")
-
-            # Tongue for the child inside the slab, ears for the parent outside it,
-            # thin walls between them. Overlaps avoid coincident faces.
-            tool = tube(-half - 0.6 * GAP, half + 0.6 * GAP, -far, 0.05)
-            for s in (1, -1):
-                z = sorted((s * (half + 0.4 * GAP), s * span))
-                boolean(tool, tube(z[0], z[1], -0.05, far), "UNION")
-                z = sorted((s * half, s * (half + GAP)))
-                boolean(tool, cyl(mh, rho + GAP / 2, z[0], z[1]), "UNION")
-        break
-    if tool is None:
-        entry.update(built="none", note="A neighbouring joint is too close")
+                for s in ears:
+                    z = sorted((s * (half + 0.4 * GAP), s * span))
+                    boolean(tool, tube(z[0], z[1], -0.05, far), "UNION")
+                    z = sorted((s * half, s * (half + GAP)))
+                    boolean(tool, cyl(mh, rho + GAP / 2, z[0], z[1]), "UNION")
+        roomy = True
+        roomy_hinge = roomy_hinge or kind != "swivel"
+        child, parent = split(source, tool, sub)
+        if not child:
+            continue
+        loose = len(child) + len(parent) - 2
+        if best and loose >= best["loose"]:
+            for o in child + parent:
+                discard(o)
+            continue
+        if best:
+            for o in best["child"] + best["parent"]:
+                discard(o)
+        best = dict(kind=kind, a=a, ears=ears, mh=mh, width=width, span=span, rho=rho, size=size, reach=reach,
+                    design=design, child=child, parent=parent, loose=loose)
+        if kind == "swivel":
+            best["length"] = length
+        if not loose:
+            break
+    if best is None:
+        entry.update(built="none", note="The cut did not separate the limb" if roomy
+                     else "A neighbouring joint is too close")
         kind_of[joint] = None
         continue
-
-    source = holder[ch.parent_segment(joint)]
-    trial = source.copy()
-    trial.data = source.data.copy()
-    scene.collection.objects.link(trial)
-    boolean(trial, tool, "DIFFERENCE")
-    sub = ch.subtree(joint)
-    pieces = islands(trial)
-    # Slivers shaved off by a cut are waste, not parts.
-    for o in [o for o in pieces if abs(volume(o)) < 0.5]:
-        pieces.remove(o)
-        bpy.data.objects.remove(o, do_unlink=True)
-    child = [o for o in pieces if in_subtree(o, sub)]
-    parent = [o for o in pieces if o not in child]
-    if not child or not parent:
-        for o in pieces:
-            bpy.data.objects.remove(o, do_unlink=True)
-        entry.update(built="none", note="The cut did not separate the limb")
-        kind_of[joint] = None
-        continue
+    kind, a, ears, mh, width, span, rho, size, reach, design = (
+        best[k] for k in ("kind", "a", "ears", "mh", "width", "span", "rho", "size", "reach", "design")
+    )
+    length = best.get("length")
+    child, parent = best["child"], best["parent"]
     child, parent = join(child), join(parent)
     for name, o in list(holder.items()):
         if o is source:
@@ -524,27 +487,30 @@ for joint in order:
         axes=[[round(x, 5) for x in v] for v in axes],
         design_swing_deg=round(design, 1),
         note=(
-            f"{row['joint']} built as swivel: a neighbouring joint is too close"
+            f"{row['joint']} built as swivel: " + (
+                "a hinge there would cut a piece loose" if roomy_hinge else "a neighbouring joint is too close")
             if kind != planned_kind
+            else "The pin runs front to back: the usual way cuts a piece loose"
+            if kind == "hinge" and a.dot(usual) < 0.9
+            else "Held from one side: a second ear would be cut loose"
+            if len(ears) == 1
             else "" if row["joint"] == kind else f"{row['joint']} built as {kind}"
         ),
     )
     print(joint, kind, round(design, 1), flush=True)
 
 # Joint features can shave off slivers too. Drop them and say how much went.
-for o in list(part_name):
+parts = {}  # part name -> object
+part_of = {seg: part_name[o] for seg, o in holder.items()}  # segment -> part name
+for o, name in part_name.items():
     bits = islands(o)
     keep = [x for x in bits if abs(volume(x)) >= 0.5]
-    for x in bits:
-        if x not in keep:
-            print("sliver", part_name[o], round(abs(volume(x)), 3), "mm3", flush=True)
-            bpy.data.objects.remove(x, do_unlink=True)
-    part_name[join(keep)] = part_name.pop(o)
-
-for o, name in part_name.items():
+    for x in [x for x in bits if x not in keep]:
+        print("sliver", name, round(abs(volume(x)), 3), "mm3", flush=True)
+        discard(x)
+    parts[name] = join(keep)
+for name, o in parts.items():
     o.name = o.data.name = name
-parts = {name: o for o, name in part_name.items()}
-part_of = {seg: part_name[o] for seg, o in holder.items()}  # segment -> part name
 
 # Sweep each joint until a moving part touches a fixed one.
 shape = {}
@@ -553,6 +519,7 @@ for name, o in parts.items():
     co = np.empty(len(me.vertices) * 3)
     me.vertices.foreach_get("co", co)
     shape[name] = (co.reshape(-1, 3), [tuple(f.vertices) for f in me.polygons])
+reach_of = {k: (v.min(0), v.max(0)) for k, (v, f) in shape.items()}
 static = {k: BVHTree.FromPolygons(v.tolist(), f) for k, (v, f) in shape.items()}
 
 
@@ -562,8 +529,12 @@ def blocker(moving, fixed, c, axis, degrees):
     c = np.array(c)
     for m in moving:
         v, f = shape[m]
-        tree = BVHTree.FromPolygons(((v - c) @ rot.T + c).tolist(), f)
+        v = (v - c) @ rot.T + c
+        lo, hi, tree = v.min(0), v.max(0), None
         for k in fixed:
+            if (lo > reach_of[k][1]).any() or (hi < reach_of[k][0]).any():
+                continue
+            tree = tree or BVHTree.FromPolygons(v.tolist(), f)
             if tree.overlap(static[k]):
                 return k
     return None
@@ -620,6 +591,8 @@ summary = dict(
     source=ch.source.name,
     height_mm=ch.height,
     voxel_mm=args.voxel,
+    surface=how,
+    surface_off_source_mm=off_source,
     joints_planned=sum(r["joint"] in FAMILY for r in plan.values()),
     joints_built=len(made),
     joints_meeting_design=sum(bool(e.get("meets_design")) for e in made),
@@ -633,6 +606,7 @@ summary = dict(
     ),
     addons=addon_report,
     holes_closed_under_addons=holes_filled,
+    addons_thickened_from_sheets=thickened,
 )
 (out / "cut.json").write_text(
     json.dumps(dict(summary=summary, joints=report, parts=part_report), indent=2) + "\n"

@@ -6,7 +6,10 @@ Unreal-style bone names, metres, T-pose, 1.8 m tall. Each cylinder is weighted
 fully to one bone, so every section diameter is known in advance. Add --hair
 for a separate, lopsided hair mesh on the head: a cap, a fringe and a ponytail.
 Add --open-scalp to leave the top of the head open under the hair, as many
-game characters are.
+game characters are. Add --coat for a separate coat modelled as open sheets:
+a body that runs from the shoulders down over the hips, and two sleeves that
+run past the elbows. Add --slope to let the arms slope down from the shoulders,
+as in a relaxed A-pose.
 """
 
 from pathlib import Path
@@ -37,6 +40,18 @@ for s, k in (("l", 1), ("r", -1)):
         ("calf_" + s, "thigh_" + s, (0.09 * k, 0, 0.50), (0.09 * k, 0, 0.08), 0.05),
         ("foot_" + s, "calf_" + s, (0.09 * k, 0, 0.08), (0.09 * k, 0, 0.0), 0.04),
         ("ball_" + s, "foot_" + s, (0.09 * k, -0.1, 0.0), (0.09 * k, -0.18, 0.0), None),
+    ]
+
+if "--slope" in argv:
+    # Turn both arms 60 degrees down about the shoulder.
+    def lower(p):
+        side = 1 if p[0] > 0 else -1
+        reach = abs(p[0]) - 0.2
+        return (side * (0.2 + 0.5 * reach), p[1], p[2] - 0.866 * reach)
+
+    BONES = [
+        (n, p, lower(h), lower(t), r) if n.split("_")[0] in ("upperarm", "lowerarm", "hand") else (n, p, h, t, r)
+        for n, p, h, t, r in BONES
     ]
 
 arm = bpy.data.armatures.new("Rig")
@@ -114,4 +129,28 @@ if "--hair" in argv:
     hair.vertex_groups.new(name="head").add(range(len(hair.data.vertices)), 1.0, "REPLACE")
     hair.parent = rig
     hair.modifiers.new("Armature", "ARMATURE").object = rig
+if "--coat" in argv:
+    bits = []
+    for a, b, radius in (
+        ((0, 0, 0.78), (0, 0, 1.49), 0.175),  # body of the coat, down over the hips
+        ((0.16, 0, 1.45), (0.62, 0, 1.45), 0.06),  # sleeves, past the elbows at 0.48
+        ((-0.16, 0, 1.45), (-0.62, 0, 1.45), 0.06),
+    ):
+        a, b = Vector(a), Vector(lower(b) if "--slope" in argv and b[0] else b)
+        bpy.ops.mesh.primitive_cylinder_add(
+            vertices=32, radius=radius, depth=(b - a).length, location=(a + b) / 2, end_fill_type="NOTHING"
+        )
+        bpy.context.object.rotation_euler = (b - a).to_track_quat("Z", "Y").to_euler()
+        bits.append(bpy.context.object)
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in bits:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = bits[0]
+    bpy.ops.object.join()
+    coat = bpy.context.object
+    coat.name = "Coat"
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    coat.vertex_groups.new(name="spine_02").add(range(len(coat.data.vertices)), 1.0, "REPLACE")
+    coat.parent = rig
+    coat.modifiers.new("Armature", "ARMATURE").object = rig
 bpy.ops.wm.save_as_mainfile(filepath=str(out))

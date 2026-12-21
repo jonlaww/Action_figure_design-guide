@@ -2,6 +2,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -241,14 +242,17 @@ class TestStudio(unittest.TestCase):
 
 
 def blender(script, *rest):
-    subprocess.run(
+    run = subprocess.run(
         [BLENDER, "-b", "--factory-startup", "--python-exit-code", "1"]
         + ["-P", str(HERE / script), "--"]
         + [str(x) for x in rest],
-        check=True,
         capture_output=True,
         timeout=600,
     )
+    if run.returncode:
+        # Say what went wrong inside Blender, not only that it did.
+        print(script, "failed:\n" + run.stderr.decode()[-1500:], file=sys.stderr)
+        run.check_returncode()
 
 
 @unittest.skipUnless(Path(BLENDER).exists(), "Blender not found")
@@ -307,6 +311,102 @@ class TestBlender(unittest.TestCase):
         knee = {j["bone"]: j for j in self.cut["joints"]}["calf_l"]
         self.assertGreaterEqual(min(knee["measured_swing_deg"]), 125)
         self.assertEqual(set(knee["stopped_by"]), {"thigh_l"})
+
+
+SCULPT = """
+import json, sys
+sys.path.insert(0, {here!r})
+import bpy, numpy as np
+import meshkit, sculpt
+out = {out!r}
+
+f = sculpt.Field((-12, -12, -1), (12, 12, 41), 0.25)
+f.add(sculpt.ellipsoid((0, 0, 10), (10, 10, 10)))
+ball = f.volume()
+f.add(sculpt.tube([(0, 0, 18), (0, 0, 37)], [3, 3]), 1.0)
+f.settle()
+probe = f.shape().distance(*(np.array([[[k]]]) for k in (12.0, 0.0, 10.0)))
+skin = f.shape()
+f.cut(skin.grown(-1.5))
+wall = f.volume()
+
+def build(field, name):
+    points, faces = field.mesh()
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(points.tolist(), [], faces)
+    o = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(o)
+    return o
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+hollow = meshkit.measure(build(f, "Hollow"))
+bpy.data.objects.remove(bpy.data.objects["Hollow"])
+g = sculpt.Field((-12, -12, -1), (12, 12, 41), 0.25)
+g.add(skin)
+before = g.volume()
+g.raise_by(lambda x, y, z: 0.5 * (y < 0) * (np.abs(z - 10) < 4), (-12, -12, 0), (12, 12, 20))
+solid = meshkit.measure(build(g, "Doll"))
+bpy.ops.wm.save_as_mainfile(filepath=out + "/doll.blend")
+
+# The same shape as line art: light inside, dark outline, light paper.
+import sheet
+y, x = np.mgrid[0:500, 0:400]
+def drawing(path, reach):
+    inside = lambda r: (np.hypot(x - 200, y - 350) < 100 * reach - r) | ((np.abs(x - 200) < 30 - r) & (y > 50 + r) & (y < 300))
+    rgb = np.full((500, 400, 3), 0.9, np.float32)
+    rgb[inside(0)] = 0.05
+    rgb[inside(6)] = 0.9
+    sheet.write_picture(path, rgb)
+drawing(out + "/right_size.png", 1.0)
+drawing(out + "/too_wide.png", 1.4)
+json.dump(dict(ball=ball, wall=wall, probe=float(probe.item()), hollow=hollow, before=before, solid=solid), open(out + "/sculpt.json", "w"))
+"""
+
+
+@unittest.skipUnless(Path(BLENDER).exists(), "Blender not found")
+class TestSculpt(unittest.TestCase):
+    def test_sculpt_and_measure_against_a_drawing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            (tmp / "make.py").write_text(SCULPT.format(here=str(HERE), out=str(tmp)))
+            blender(tmp / "make.py")
+            made = json.loads((tmp / "sculpt.json").read_text())
+            self.assertAlmostEqual(made["ball"], 4188.8, delta=25)
+            self.assertAlmostEqual(made["probe"], 2.0, delta=0.05)
+            for part in (made["solid"], made["hollow"]):
+                self.assertEqual(part["open_or_nonmanifold_edges"], 0)
+            self.assertEqual(made["solid"]["loose_parts"], 1)
+            # Faces look outwards, so the volume is positive and agrees with the samples.
+            self.assertGreater(made["solid"]["volume_mm3"], made["before"])
+            self.assertAlmostEqual(made["hollow"]["volume_mm3"], made["wall"], delta=made["wall"] * 0.02)
+            # A 1.5 mm wall all round a 10 mm ball and a 3 mm rod.
+            self.assertAlmostEqual(made["wall"], 1930, delta=80)
+
+            blender("sheet.py", tmp / "doll.blend", tmp / "sheet",
+                    "--view", f"front={tmp / 'right_size.png'}", "--view", f"left={tmp / 'too_wide.png'}")
+            views = json.loads((tmp / "sheet/sheet.json").read_text())["views"]
+            self.assertGreater(views["front"]["overlap"], 0.96)
+            self.assertLess(views["front"]["outline_typical_mm"], 0.3)
+            self.assertLess(views["left"]["overlap"], 0.8)
+            self.assertTrue((tmp / "sheet/front.png").exists())
+
+
+@unittest.skipUnless(Path(BLENDER).exists(), "Blender not found")
+class TestSlopingArms(unittest.TestCase):
+    def test_shoulders_stay_in_one_piece(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rig, out = Path(tmp) / "rig.blend", Path(tmp) / "out"
+            blender("make_test_rig.py", rig, "--slope")
+            blender("ingest.py", rig, out, "--height", "152")
+            (out / "plan.json").write_text(json.dumps(plan(json.loads((out / "rig.json").read_text()))))
+            blender("cut.py", rig, out)
+            cut = json.loads((out / "cut/cut.json").read_text())
+            self.assertEqual(cut["summary"]["parts_with_loose_pieces"], [])
+            self.assertEqual(cut["summary"]["open_parts"], [])
+            shoulders = [j for j in cut["joints"] if j["role"] == "shoulder"]
+            self.assertEqual(len(shoulders), 2)
+            for j in shoulders:
+                self.assertNotEqual(j["built"], "none")
 
 
 @unittest.skipUnless(Path(BLENDER).exists(), "Blender not found")
@@ -430,6 +530,75 @@ class TestHair(unittest.TestCase):
         self.assertEqual(h["swing_bare_deg"], head["measured_swing_deg"])
         self.assertLess(min(h["swing_with_hair_deg"]["nod"]), min(h["swing_bare_deg"]["nod"]))
         self.assertEqual(h["swing_with_hair_deg"]["tilt"], h["swing_bare_deg"]["tilt"])
+
+
+@unittest.skipUnless(Path(BLENDER).exists(), "Blender not found")
+class TestClothes(unittest.TestCase):
+    """A coat modelled as open sheets becomes pieces that let the joints move."""
+
+    def test_coat(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        blender("make_test_rig.py", root / "rig.blend", "--coat")
+        blender("ingest.py", root / "rig.blend", root / "run", "--height", "152", "--addon", "Coat")
+        rig = json.loads((root / "run/rig.json").read_text())
+        (root / "run/plan.json").write_text(json.dumps(plan(rig)))
+        blender("cut.py", root / "rig.blend", root / "run")
+        cut = json.loads((root / "run/cut/cut.json").read_text())
+        self.assertEqual(cut["summary"]["addons_thickened_from_sheets"], ["Coat"])
+        self.assertEqual(cut["summary"]["open_parts"] + cut["summary"]["parts_with_loose_pieces"], [])
+        blender("clothes.py", root / "run", "--motion-at", "thigh_l=0")
+        c = json.loads((root / "run/clothes/clothes.json").read_text())
+        self.assertTrue(c["closed"] and c["single_piece"] and c["all_slide_off"] and c["clear_of_body"])
+        # The coat is slit at the waist, shoulders and elbows, and nowhere else.
+        self.assertEqual(
+            {x["on"] for x in c["pieces"]},
+            {"body", "spine_01", "upperarm_l", "upperarm_r", "lowerarm_l", "lowerarm_r"},
+        )
+        self.assertGreater(c["garment_volume_kept"]["Coat"], 0.8)
+        for name in [x["name"] for x in c["pieces"]] + c["body_parts_changed"]:
+            self.assertTrue((root / "run/clothes/STL" / (name + ".stl")).exists())
+        motion = {m["bone"]: m for m in c["motion"]}
+        bare = {j["bone"]: j["measured_swing_deg"] for j in cut["joints"] if j.get("measured_swing_deg")}
+        for bone, m in motion.items():
+            # The bare sweep here agrees with the one the cut step made.
+            self.assertEqual(m["bare_deg"], bare[bone])
+            self.assertTrue(m["meets_share"], bone)
+            self.assertTrue(all(w <= b for w, b in zip(m["with_clothes_deg"], m["bare_deg"])))
+        # Joints the coat does not reach keep all their motion.
+        for bone in ("calf_l", "foot_r", "neck_01"):
+            self.assertEqual(motion[bone]["kept"], 1.0)
+        # Sleeves cost the arms some swing, but half is kept as asked.
+        for bone in ("upperarm_l", "lowerarm_r"):
+            self.assertGreater(motion[bone]["clothing_cut_back_mm3"], 0)
+            self.assertLess(motion[bone]["kept"], 1.0)
+            self.assertGreaterEqual(motion[bone]["kept"], 0.4)
+        # A joint held at 0 has no clothing cut for it.
+        self.assertEqual(motion["thigh_l"]["clothing_cut_back_mm3"], 0.0)
+        self.assertGreater(motion["thigh_r"]["clothing_cut_back_mm3"], 0)
+
+
+@unittest.skipUnless(Path(BLENDER).exists(), "Blender not found")
+class TestSlopingSleeves(unittest.TestCase):
+    """Sleeves that meet the coat at a slant still come away at the shoulder."""
+
+    def test_sleeves_are_parted_and_waist_is_held(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rig, out = Path(tmp) / "rig.blend", Path(tmp) / "run"
+            blender("make_test_rig.py", rig, "--coat", "--slope")
+            blender("ingest.py", rig, out, "--height", "152", "--addon", "Coat")
+            (out / "plan.json").write_text(json.dumps(plan(json.loads((out / "rig.json").read_text()))))
+            blender("cut.py", rig, out)
+            hold = [x for b in ("thigh_l", "thigh_r", "spine_01") for x in ("--motion-at", b + "=0")]
+            blender("clothes.py", out, "--motion", "0.25", *hold)
+            c = json.loads((out / "clothes/clothes.json").read_text())
+            self.assertTrue(c["closed"] and c["single_piece"] and c["clear_of_body"])
+            worn = {x["on"] for x in c["pieces"]}
+            self.assertLessEqual({"upperarm_l", "upperarm_r"}, worn)
+            # Held at the waist, the coat's body is not slit there.
+            self.assertEqual(len(worn & {"body", "spine_01"}), 1)
+            self.assertGreater(c["garment_volume_kept"]["Coat"], 0.9)
 
 
 if __name__ == "__main__":
