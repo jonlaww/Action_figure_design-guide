@@ -1,17 +1,22 @@
 # Action figure design guide
 
-Build **Aurora**, a 152 mm articulated figure, and run an optional camera inspection experiment on a Bambu Lab P2S. Start with one joint or the offline image demo. The printer stays under your control.
+Turn a picture of a character into a posable, 3D-printable figure. The pipeline traces the picture, places the joints, builds the parts, checks them, and writes Bambu Studio plates with supports already switched on. No metal parts are needed.
 
-<img src="example/Aurora.png" alt="Blender render of Aurora with orange helmet and replacement chest plate" width="320">
+![A front picture, the joints found in it, and the jointed parts built from it](photo2figure/result.png)
 
-| Goal | Start here | What you need |
+*Left to right: the picture, the joints found in it, and the parts that were built. This sample is a drawn mannequin, with the example hair cap and stand added.*
+
+| Step | What happens | Who does it |
 |---|---|---|
-| Combine silhouettes or render six views | [Local turnaround tools](turnaround/) | Transparent PNGs or an existing Blender scene |
-| Print a joint | [Fit samples](R07_reference/fit_first/) and [assembly order](ASSEMBLY.md) | Bambu Studio, printer and filament |
-| Build the figure | [Eight Aurora print layouts](example/plates/) · [Parts and hardware](example/BOM.csv) | Retained axles, M2 hardware and pads |
-| Edit or pose the model | [Blender guide](BLENDER.md) · [Aurora scene](example/Aurora.blend) | Blender, optional local MCP client |
-| Test the observer | [Offline demo below](#offline-test-on-a-mac) | Python 3.12, no printer required |
-| Inspect a print | [Camera capture](CAPTURE.md) · [Calibration and analysis](CALIBRATION.md) | Mac, built-in P2S camera, optional calipers |
+| 1. Trace | The front picture sets widths and the side picture sets depths. Fourteen joints are placed. | Automatic |
+| 2. Look | You check the joints on `spec_check.png` and correct any that are off. | You |
+| 3. Build | Fifteen body parts are made with snap balls, slotted sockets and printed hinge pins. | Automatic |
+| 4. Character | Face, hair, clothing and accessories are added. | You, an artist or an AI assistant |
+| 5. Check | Closed solids, overlaps, joint gaps and movement. Any failure stops the build. | Automatic |
+| 6. Plates | Wide spacing, rafts, tree supports and settings stored in each file. Each plate is sliced twice. | Automatic |
+| 7. Before Send | `check_print.py` compares the real print job with the tested plate. | You run it |
+
+**What to expect:** the automatic result is a posable body in your character's proportions. It is not a finished likeness. Step 4 is where the character comes from, and it takes real modelling work.
 
 ## Get the project
 
@@ -22,9 +27,90 @@ git clone https://github.com/jonlaww/Action_figure_design-guide.git
 cd Action_figure_design-guide
 ~~~
 
-Run commands from the folder containing this README. If you downloaded the ZIP, open Terminal in the extracted folder. No Python installation is needed to open the prebuilt print layouts or Blender scene.
+Run commands from the folder containing this README. If you downloaded the ZIP, open Terminal in the extracted folder. Opening the prebuilt Aurora layouts needs no Python.
 
-## First print
+## Picture to figure
+
+You need Python 3.12 or newer, and Bambu Studio for the plates. Tested on a Mac.
+
+~~~bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r photo2figure/requirements.txt
+~~~
+
+**1. Try it with the sample drawing.**
+
+~~~bash
+python photo2figure/example.py private/sample
+python photo2figure/make.py trace private/sample_figure --front private/sample/front.png --side private/sample/side.png
+python photo2figure/make.py build private/sample_figure
+~~~
+
+**2. Use your own pictures.** Best results come from:
+
+- the whole body, facing straight ahead, arms held away from the sides, legs apart
+- a plain background, or a cut-out saved as a transparent PNG
+- a side picture in the same pose. Without one, depth is estimated
+
+~~~bash
+python photo2figure/make.py trace private/my_figure --front front.png --side side.png --height 270
+~~~
+
+**3. Open `private/my_figure/spec_check.png`.** If a joint is off, correct its `[x, y, z]` in `spec.json` and trace again into a new folder. The parts are then measured around your joints.
+
+~~~bash
+python photo2figure/make.py trace private/my_figure2 --front front.png --side side.png --joints private/my_figure/spec.json
+~~~
+
+**4. Build it, then open `preview.png` in the same folder.** Leave out `--details` for the plain body.
+
+~~~bash
+python photo2figure/make.py build private/my_figure2 --details my_details.py
+~~~
+
+[How to add the character, change sizes and settings](photo2figure/)
+
+## Print it
+
+1. Open `plates/1_right_arm_leg_and_pins.3mf` in Bambu Studio. It holds one arm, one leg and all the pins, so every limb joint is proven before the long prints.
+2. Slice it. In the preview, look for the raft and the tree supports.
+3. Choose **File → Export → Export plate sliced file**, then run the check below. Do not send the job if it says **DO NOT SEND**.
+4. Test each joint by hand. If one is too tight, too loose or cracks, change the gap in `photo2figure/settings.json` and print plate 1 again before the others.
+
+~~~bash
+python photo2figure/check_print.py private/my_figure2 sliced_plate.3mf
+~~~
+
+This check exists because a job was once sent with supports off, although the plate file had them on. The time, weight and layer count gave it away.
+
+## What has been proven
+
+| Claim | State |
+|---|---|
+| Sample drawing to sliced plates, with every check passing | Tested on a Mac with Bambu Studio 2.9 |
+| Clothed character drawing to a posable body | Tested as a cut-out. The coat was detected and reported, not modelled |
+| Joint design: 8 mm snap balls in PLA | Test pieces printed and worked. The 6 mm set was too brittle, so joints here are 7.5 mm or larger at 270 mm |
+| A 270 mm figure from this pipeline | **Not printed yet** |
+| Real photographs of people | **Not tested yet.** Only drawings have been tried |
+| Strength, wear and long-term grip | **Not tested.** |
+
+Have someone experienced check a figure before it is used. It has small parts that can come off and is not suitable for young children. Use pictures you have the right to use, and keep them under **private/**, which Git ignores.
+
+## Also in this repository
+
+The earlier work is still here: **Aurora**, a 152 mm figure with steel axles and M2 hardware, and an optional camera inspection experiment for the P2S. Those tools never control the printer.
+
+| Goal | Start here | What you need |
+|---|---|---|
+| Combine silhouettes or render six views | [Local turnaround tools](turnaround/) | Transparent PNGs or an existing Blender scene |
+| Print a joint | [Fit samples](R07_reference/fit_first/) and [assembly order](ASSEMBLY.md) | Bambu Studio, printer and filament |
+| Build the figure | [Eight Aurora print layouts](example/plates/) · [Parts and hardware](example/BOM.csv) | Retained axles, M2 hardware and pads |
+| Edit or pose the model | [Blender guide](BLENDER.md) · [Aurora scene](example/Aurora.blend) | Blender, optional local MCP client |
+| Test the observer | [Offline demo below](#offline-test-on-a-mac) | Python 3.12, no printer required |
+| Inspect a print | [Camera capture](CAPTURE.md) · [Calibration and analysis](CALIBRATION.md) | Mac, built-in P2S camera, optional calipers |
+
+## Aurora: first print
 
 1. Open [the 6 mm ball](R07_reference/fit_first/B06_ball.stl) and [matching socket](R07_reference/fit_first/B06_cavity_plus_10.stl) together at **100% scale**. Choose the actual printer, nozzle and filament profile. Preview the sphere, socket opening, slits and support removal before printing.
 2. Check that the ball seats without visible damage, rotates and holds a pose. The nominal 6.10 mm cavity gives 0.10 mm diametral clearance. Print error, friction and creep affect actual fit. If the test fails, stop before printing the whole body. Alternate coupons do not change the integrated sockets.
@@ -68,6 +154,11 @@ Open [example/Aurora.blend](example/Aurora.blend) for manual inspection. The loc
 
 | Symptom | Next check |
 |---|---|
+| "The background is not plain" or "The outline has a break" | Cut the figure out and save it as a transparent PNG. |
+| "No arms found" | Use a picture with a visible gap between arms and body. |
+| "Clothing hides the tops of the legs" | The body underneath is estimated. Check it, then add the clothing as detail. |
+| "STOPPED. No plates were made" | Read the listed parts. Usually a joint sits outside its limb: correct it and trace again. |
+| "Bambu Studio not found" | Set `BAMBU_STUDIO` to the full path of the program, or add `--no-slice`. |
 | Output directory exists | Choose a new destination. Keep previous evidence intact. |
 | Black preview or unrelated window | Stop capture, check macOS screen recording permission and the crop, then reopen Terminal if needed. |
 | Repeated or missing frames | Confirm the stream is live. Try a longer gap within the same print stage. |
@@ -75,7 +166,7 @@ Open [example/Aurora.blend](example/Aurora.blend) for manual inspection. The loc
 | Blank error metrics | Supply caliper values and at least three usable pairs per axis. Missing data is never counted as zero error. |
 | Blender executable missing | Set `BLENDER_BIN` to the executable before generating the local MCP config. |
 
-## Evidence and limits
+## Aurora and observer: evidence and limits
 
 [Blender test log](example/mcp_test.txt) · [Sampled poses](example/sweep.csv) · [Synthetic camera results](examples/calibration/report/summary.json)
 

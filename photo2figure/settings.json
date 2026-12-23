@@ -1,0 +1,23 @@
+{
+  "height_mm": 270,
+  "ball_gap_mm": 0.12,
+  "pin_press_gap_mm": 0.10,
+  "pin_turn_gap_mm": 0.35,
+  "printer": "Bambu Lab P2S 0.4 nozzle",
+  "process": "0.12mm High Quality @BBL P2S",
+  "filament": "Generic PLA @BBL P2S",
+  "bed_type": "Textured PEI Plate",
+  "bed_mm": 256,
+  "process_changes": {
+    "wall_loops": "5", "sparse_infill_density": "40%",
+    "enable_support": "1", "support_type": "tree(auto)", "support_style": "tree_hybrid", "support_threshold_angle": "45",
+    "support_on_build_plate_only": "0", "support_critical_regions_only": "0", "support_remove_small_overhang": "0",
+    "support_top_z_distance": "0.18", "support_bottom_z_distance": "0.18", "support_object_xy_distance": "0.5",
+    "support_interface_top_layers": "3", "support_interface_spacing": "0.4", "support_base_pattern_spacing": "1.5", "support_expansion": "0.5",
+    "tree_support_wall_count": "2", "tree_support_branch_diameter": "3",
+    "raft_layers": "2", "raft_first_layer_density": "80%", "raft_first_layer_expansion": "3", "raft_contact_distance": "0.18",
+    "brim_type": "outer_only", "brim_width": "5", "brim_object_gap": "0",
+    "initial_layer_speed": ["25", "25", "25"], "initial_layer_infill_speed": ["35", "35", "35"]
+  },
+  "filament_changes": {"textured_plate_temp_initial_layer": ["65"], "textured_plate_temp": ["60"]}
+}
